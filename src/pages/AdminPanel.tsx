@@ -1,0 +1,218 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/context/AuthContext';
+import { ShieldCheck, Building2, UserCheck, UserX, Plus } from 'lucide-react';
+import { Card, Badge, Button, Spinner, EmptyState, Modal, Input, PageHeader, Alert } from '@/components/ui';
+import type { Profile, University } from '@/lib/types';
+type ProfileRow = Profile & { universities?: { name: string } | null };
+
+export default function AdminPanel() {
+  const { profile: me } = useAuth();
+  const [tab, setTab] = useState<'approvals' | 'universities'>('approvals');
+  const [organizers, setOrganizers] = useState<Profile[]>([]);
+  const [students, setStudents] = useState<Profile[]>([]);
+  const [universities, setUniversities] = useState<University[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showUni, setShowUni] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function load() {
+    const [profs, unis] = await Promise.all([
+      supabase.from('profiles').select('*, universities(name)').in('role', ['organizer', 'student']).order('created_at', { ascending: false }),
+      supabase.from('universities').select('*').order('name'),
+    ]);
+    const list = ((profs.data as unknown as ProfileRow[]) ?? []);
+    setOrganizers(list.filter((p) => p.role === 'organizer'));
+    setStudents(list.filter((p) => p.role === 'student'));
+    setUniversities((unis.data as University[]) ?? []);
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    if (!me) return;
+    if (me.role !== 'super_admin') { setLoading(false); return; }
+    load();
+  }, [me?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function decide(p: Profile, decision: 'approved' | 'rejected') {
+    setErr(null);
+    const status = decision === 'approved' ? 'active' : 'rejected';
+    const { data, error: e1 } = await supabase.rpc('admin_set_profile_status', { p_profile_id: p.id, p_status: status });
+    if (e1 || data?.error) { setErr('Could not save the decision. Try again.'); return; }
+    const { error: e2 } = await supabase.from('admin_approvals').upsert({
+      profile_id: p.id, decision, decided_by: me!.id, decided_at: new Date().toISOString(),
+    }, { onConflict: 'profile_id' });
+    if (e2) { setErr('Could not log the decision. Try again.'); return; }
+    await supabase.from('notifications').insert({
+      user_id: p.id, kind: `organizer_${decision}`, channel: 'email',
+      recipient: p.id, payload: { society: p.society_name },
+    }).then(() => {}, () => {});
+    await load();
+  }
+
+  async function setStudentStatus(p: Profile, status: 'active' | 'rejected' | 'suspended') {
+    setErr(null);
+    const { data, error } = await supabase.rpc('admin_set_profile_status', { p_profile_id: p.id, p_status: status });
+    if (error || data?.error) { setErr('Could not update the account. Try again.'); return; }
+    await load();
+  }
+
+  if (loading) return <Spinner label="Loading admin panel…" />;
+  if (me?.role !== 'super_admin') {
+    return (
+      <div className="max-w-lg mx-auto py-10">
+        <Card className="p-8 text-center">
+          <ShieldCheck size={36} className="mx-auto text-surface-400 mb-3" />
+          <h1 className="font-display text-xl font-bold text-navy-900 dark:text-white">Admin access only</h1>
+          <p className="text-sm text-surface-500 dark:text-surface-400 mt-2">This area is restricted to UniPass super administrators.</p>
+        </Card>
+      </div>
+    );
+  }
+
+  const pendingOrganizers = organizers.filter((o) => o.status === 'pending');
+
+  return (
+    <div className="animate-fade-up">
+      <PageHeader title="Super Admin" subtitle="Approve organizers and manage universities" />
+
+      <div className="flex gap-2 mb-5">
+        <button onClick={() => setTab('approvals')} className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${tab === 'approvals' ? 'bg-teal-500 text-white' : 'bg-white dark:bg-navy-700 text-navy-700 dark:text-white border border-surface-300 dark:border-navy-600'}`}>
+          Approvals {pendingOrganizers.length > 0 && <span className="ml-1.5 rounded-full bg-accent-500 text-white text-[11px] px-1.5 py-0.5">{pendingOrganizers.length}</span>}
+        </button>
+        <button onClick={() => setTab('universities')} className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${tab === 'universities' ? 'bg-teal-500 text-white' : 'bg-white dark:bg-navy-700 text-navy-700 dark:text-white border border-surface-300 dark:border-navy-600'}`}>
+          Universities
+        </button>
+      </div>
+
+      {err && <div className="mb-4"><Alert kind="error">{err}</Alert></div>}
+
+      {tab === 'approvals' && (
+        <div className="space-y-6">
+          <Card className="p-5">
+            <h3 className="font-semibold text-navy-900 dark:text-white mb-3 flex items-center gap-2"><UserCheck size={17} className="text-teal-500" />Organizer applications</h3>
+            {pendingOrganizers.length === 0 ? (
+              <p className="text-sm text-surface-500 dark:text-surface-400">No pending applications.</p>
+            ) : (
+              <ul className="space-y-3">
+                {pendingOrganizers.map((o) => (
+                  <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-100 dark:bg-navy-700 px-4 py-3">
+                    <div>
+                      <p className="font-semibold text-navy-900 dark:text-white">{o.society_name}</p>
+                      <p className="text-xs text-surface-500 dark:text-surface-400">Contact: {o.contact_person} · {(o as ProfileRow).universities?.name ?? '—'}</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button onClick={() => decide(o, 'approved')} className="!py-2 !px-3 text-xs">Approve</Button>
+                      <Button variant="danger" onClick={() => decide(o, 'rejected')} className="!py-2 !px-3 text-xs">Reject</Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <Card className="p-5">
+            <h3 className="font-semibold text-navy-900 dark:text-white mb-3 flex items-center gap-2"><UserX size={17} className="text-teal-500" />Student verifications</h3>
+            {students.length === 0 ? (
+              <p className="text-sm text-surface-500 dark:text-surface-400">No student accounts yet.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-surface-500 dark:text-surface-400 border-b border-surface-200 dark:border-navy-600">
+                      <th className="pb-2 pr-4">Name</th><th className="pb-2 pr-4">Student ID</th><th className="pb-2 pr-4">University</th><th className="pb-2 pr-4">Status</th><th className="pb-2">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {students.map((s) => (
+                      <tr key={s.id} className="border-b border-surface-100 dark:border-navy-700 last:border-0">
+                        <td className="py-2.5 pr-4 font-medium">{s.full_name}</td>
+                        <td className="py-2.5 pr-4 font-mono text-xs">{s.student_id}</td>
+                        <td className="py-2.5 pr-4">{(s as ProfileRow).universities?.name ?? '—'}</td>
+                        <td className="py-2.5 pr-4">
+                          <Badge tone={s.status === 'active' ? 'success' : s.status === 'pending' ? 'warning' : 'error'}>{s.status}</Badge>
+                        </td>
+                        <td className="py-2.5">
+                          <div className="flex gap-1.5">
+                            {s.status !== 'active' && <Button variant="secondary" className="!py-1.5 !px-2.5 text-xs" onClick={() => setStudentStatus(s, 'active')}>Approve</Button>}
+                            {s.status === 'pending' && <Button variant="ghost" className="!py-1.5 !px-2.5 text-xs text-red-600" onClick={() => setStudentStatus(s, 'rejected')}>Reject</Button>}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+
+      {tab === 'universities' && (
+        <div>
+          <div className="flex justify-end mb-3">
+            <Button onClick={() => setShowUni(true)}><Plus size={15} /> Add university</Button>
+          </div>
+          {universities.length === 0 ? (
+            <EmptyState icon={<Building2 size={40} />} title="No universities" />
+          ) : (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {universities.map((u) => (
+                <Card key={u.id} className="p-5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="font-display font-bold text-navy-900 dark:text-white">{u.name}</h3>
+                      <p className="text-xs text-surface-500 dark:text-surface-400 mt-0.5">{u.email_domains.map((d) => '@' + d).join(', ')}</p>
+                    </div>
+                    <Badge tone={u.is_active ? 'success' : 'neutral'}>{u.is_active ? 'Active' : 'Inactive'}</Badge>
+                  </div>
+                  {u.description && <p className="text-xs text-surface-500 dark:text-surface-400 mt-2">{u.description}</p>}
+                  <button
+                    onClick={async () => { await supabase.from('universities').update({ is_active: !u.is_active }).eq('id', u.id); await load(); }}
+                    className="mt-3 text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline"
+                  >
+                    {u.is_active ? 'Deactivate' : 'Activate'}
+                  </button>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {showUni && <AddUniversity open onClose={() => setShowUni(false)} onSaved={async () => { setShowUni(false); await load(); }} />}
+    </div>
+  );
+}
+
+function AddUniversity({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
+  const [name, setName] = useState('');
+  const [domains, setDomains] = useState('');
+  const [description, setDescription] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    setErr(null);
+    const list = domains.split(',').map((d) => d.trim().toLowerCase()).filter(Boolean);
+    if (!name.trim() || list.length === 0) { setErr('Name and at least one email domain are required.'); return; }
+    setBusy(true);
+    const { error } = await supabase.from('universities').insert({ name: name.trim(), email_domains: list, description: description || null });
+    setBusy(false);
+    if (error) { setErr(error.message); return; }
+    onSaved();
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title="Add university">
+      <div className="space-y-4">
+        <Input label="University name" value={name} onChange={setName} required placeholder="e.g. NED University" />
+        <Input label="Approved email domains" value={domains} onChange={setDomains} required placeholder="neduet.edu.pk, ned.edu.pk" hint="Comma-separated, without @" />
+        <Input label="Description" value={description} onChange={setDescription} />
+        {err && <Alert kind="error">{err}</Alert>}
+        <Button className="w-full" loading={busy} disabled={busy} onClick={save}>Add university</Button>
+      </div>
+    </Modal>
+  );
+}

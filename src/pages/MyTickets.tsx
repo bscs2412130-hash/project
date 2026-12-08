@@ -1,0 +1,157 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { QRCodeCanvas } from 'qrcode.react';
+import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/context/AuthContext';
+import { Ticket as TicketIcon, CalendarDays, MapPin, XCircle, Download } from 'lucide-react';
+import { Card, Badge, Button, Spinner, EmptyState, Modal, Alert, formatPKR, formatDateTime, PageHeader } from '@/components/ui';
+import type { Booking, Ticket, EventRow } from '@/lib/types';
+
+export default function MyTickets() {
+  const { profile } = useAuth();
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [viewing, setViewing] = useState<{ booking: Booking; tickets: Ticket[] } | null>(null);
+  const [cancelling, setCancelling] = useState<Booking | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function load() {
+    if (!profile) return;
+    const { data } = await supabase
+      .from('bookings')
+      .select('*, events(*, universities(name), event_categories(name)), tickets(*)')
+      .eq('student_id', profile.id)
+      .order('created_at', { ascending: false });
+    setBookings((data as unknown as Booking[]) ?? []);
+    setLoading(false);
+  }
+
+  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [profile?.id]);
+
+  async function cancelBooking() {
+    if (!cancelling) return;
+    setErr(null);
+    const { data, error } = await supabase.rpc('cancel_booking', { p_booking_id: cancelling.id });
+    if (error || !data || data.error) {
+      const reason = data?.error;
+      setErr(reason === 'cancellation_cutoff_passed'
+        ? 'The cancellation cutoff for this event has passed.'
+        : reason === 'not_cancellable'
+        ? 'This booking can no longer be cancelled.'
+        : 'Could not cancel the booking. Try again.');
+      return;
+    }
+    setCancelling(null);
+    setMsg(data.refund_initiated
+      ? 'Booking cancelled. A refund has been initiated and will appear in your transaction history.'
+      : 'Booking cancelled. Seats released.');
+    await load();
+  }
+
+  if (loading) return <Spinner label="Loading your tickets…" />;
+
+  const statusTone: Record<string, 'success' | 'warning' | 'error' | 'neutral' | 'info'> = {
+    confirmed: 'success', pending_payment: 'warning', cancelled: 'error', refunded: 'neutral', checked_in: 'info',
+  };
+
+  return (
+    <div className="animate-fade-up">
+      <PageHeader title="My Tickets" subtitle="Your booked tickets and their QR codes" />
+      {msg && <div className="mb-4"><Alert kind="success">{msg}</Alert></div>}
+
+      {bookings.length === 0 ? (
+        <EmptyState
+          icon={<TicketIcon size={40} />}
+          title="No tickets yet"
+          subtitle="Browse the event marketplace and book your first ticket."
+          action={<Link to="/"><Button>Browse events</Button></Link>}
+        />
+      ) : (
+        <div className="space-y-4">
+          {bookings.map((b) => {
+            const ev = b.events as unknown as EventRow;
+            const tickets = (b.tickets ?? []) as Ticket[];
+            return (
+              <Card key={b.id} className="p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="font-display font-bold text-navy-900 dark:text-white">{ev?.name}</h3>
+                      <Badge tone={statusTone[b.status] ?? 'neutral'}>{b.status.replace('_', ' ')}</Badge>
+                    </div>
+                    <div className="mt-1.5 space-y-1 text-xs text-surface-500 dark:text-surface-400">
+                      <p className="flex items-center gap-1.5"><CalendarDays size={13} />{ev && formatDateTime(ev.starts_at)}</p>
+                      <p className="flex items-center gap-1.5"><MapPin size={13} />{ev?.venue} · {ev?.universities?.name}</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-bold text-navy-900 dark:text-white">{formatPKR(b.total_amount)}</p>
+                    <p className="text-xs text-surface-500 dark:text-surface-400">{b.quantity} ticket{b.quantity > 1 ? 's' : ''} · {b.booking_code}</p>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Button variant="secondary" onClick={() => setViewing({ booking: b, tickets })}>
+                    <TicketIcon size={15} /> View QR ticket{tickets.length > 1 ? 's' : ''}
+                  </Button>
+                  {(b.status === 'confirmed' || b.status === 'pending_payment') && (
+                    <Button variant="ghost" onClick={() => setCancelling(b)}>
+                      <XCircle size={15} /> Cancel booking
+                    </Button>
+                  )}
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {/* QR viewer */}
+      <Modal open={!!viewing} onClose={() => setViewing(null)} title="Digital ticket">
+        {viewing && (
+          <div className="space-y-4">
+            <div className="rounded-2xl bg-navy-600 dark:bg-navy-700 text-white p-5 text-center">
+              <p className="text-xs uppercase tracking-wide text-teal-200 font-semibold">{(viewing.booking.events as unknown as EventRow)?.universities?.name}</p>
+              <h3 className="font-display font-bold text-lg mt-1">{(viewing.booking.events as unknown as EventRow)?.name}</h3>
+              <p className="text-xs text-surface-300 mt-1">{formatDateTime((viewing.booking.events as unknown as EventRow).starts_at)}</p>
+            </div>
+            {viewing.tickets.filter((t) => t.status !== 'cancelled' && t.status !== 'refunded').map((t) => (
+              <div key={t.id} className="rounded-2xl border border-surface-200 dark:border-navy-600 p-4 text-center">
+                <div className="inline-block bg-white p-3 rounded-xl">
+                  <QRCodeCanvas value={`unipass://ticket/${t.qr_token}`} size={168} includeMargin={false} />
+                </div>
+                <p className="mt-2 text-xs font-mono text-surface-500 dark:text-surface-400">{t.ticket_code} · Seat {t.seat_number}</p>
+                <Badge tone={t.status === 'used' ? 'info' : 'success'}>
+                  {t.status === 'used' ? 'Checked in' : 'Valid — present at gate'}
+                </Badge>
+              </div>
+            ))}
+            {viewing.tickets.every((t) => t.status === 'cancelled' || t.status === 'refunded') && (
+              <Alert kind="warning">All tickets on this booking have been cancelled or refunded and can no longer be used for entry.</Alert>
+            )}
+            <p className="text-[11px] text-center text-surface-400">Each QR code is unique and single-use. Screenshots are accepted at the gate.</p>
+          </div>
+        )}
+      </Modal>
+
+      {/* cancel confirm */}
+      <Modal open={!!cancelling} onClose={() => setCancelling(null)} title="Cancel booking?">
+        {cancelling && (
+          <div>
+            {err && <div className="mb-3"><Alert kind="error">{err}</Alert></div>}
+            <p className="text-sm text-surface-500 dark:text-surface-400">
+              This will release {cancelling.quantity} seat{cancelling.quantity > 1 ? 's' : ''} for {(cancelling.events as unknown as EventRow)?.name}
+              {cancelling.total_amount > 0 && ' and start a refund of ' + formatPKR(cancelling.total_amount)}. This cannot be undone.
+            </p>
+            <div className="mt-5 flex gap-3">
+              <Button variant="secondary" className="flex-1" onClick={() => setCancelling(null)}>Keep booking</Button>
+              <Button variant="danger" className="flex-1" onClick={cancelBooking}>Cancel booking</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}
+
