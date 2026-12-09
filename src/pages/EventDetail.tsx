@@ -171,9 +171,12 @@ function Checkout({ bookingId, eventId, quantity, amount }: { bookingId: string;
     setErr(null);
     if (method === 'card') {
       if (cardNo.replace(/\s/g, '').length < 12) { setErr('Enter a valid card number.'); return; }
-    } else if (!/^03\d{9}$/.test(mobile)) {
-      setErr('Enter a valid mobile number, e.g. 03001234567.');
-      return;
+    } else {
+      const normalizedMobile = mobile.replace(/\D/g, '');
+      if (normalizedMobile.length !== 11 || !normalizedMobile.startsWith('03')) {
+        setErr('Enter a valid mobile number, e.g. 03001234567.');
+        return;
+      }
     }
     setStage('otp');
   }
@@ -272,7 +275,10 @@ function Checkout({ bookingId, eventId, quantity, amount }: { bookingId: string;
               <span className="text-sm font-medium text-navy-800 dark:text-surface-100 block mb-1.5">{method === 'jazzcash' ? 'JazzCash' : 'Easypaisa'} mobile number</span>
               <input
                 value={mobile}
-                onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 11))}
+                onChange={(e) => {
+                  setMobile(e.target.value.replace(/\D/g, '').slice(0, 11));
+                  setErr(null);
+                }}
                 placeholder="03001234567"
                 inputMode="numeric"
                 className="w-full rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-700 px-3.5 py-2.5 text-sm dark:text-white focus:ring-2 focus:ring-teal-400"
