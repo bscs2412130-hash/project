@@ -171,7 +171,7 @@ function Checkout({ bookingId, eventId, quantity, amount }: { bookingId: string;
     setErr(null);
     if (method === 'card') {
       if (cardNo.replace(/\s/g, '').length < 12) { setErr('Enter a valid card number.'); return; }
-    } else if (!/^0\d{9}$/.test(mobile)) {
+    } else if (!/^03\d{9}$/.test(mobile)) {
       setErr('Enter a valid mobile number, e.g. 03001234567.');
       return;
     }
