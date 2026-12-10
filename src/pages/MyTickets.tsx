@@ -122,12 +122,56 @@ export default function MyTickets() {
                   <Button variant="secondary" onClick={() => setViewing({ booking: b, tickets })}>
                     <TicketIcon size={15} /> View QR ticket{tickets.length > 1 ? 's' : ''}
                   </Button>
-                  {(b.status === 'confirmed' || b.status === 'pending_payment') && (
+                  {(b.status === 'confirmed' || b.status === 'pending_payment') && cancelling?.id !== b.id && (
                     <Button variant="ghost" onClick={() => openCancel(b)}>
                       <XCircle size={15} /> Cancel booking
                     </Button>
                   )}
                 </div>
+
+                {cancelling?.id === b.id && (
+                  <div className="mt-4 rounded-xl border-2 border-red-200 dark:border-red-900/50 bg-red-50/60 dark:bg-red-900/10 p-4 animate-fade-up">
+                    {err && <div className="mb-3"><Alert kind="error">{err}</Alert></div>}
+                    <p className="text-sm text-surface-500 dark:text-surface-400">
+                      This will release {cancelling.quantity} seat{cancelling.quantity > 1 ? 's' : ''} for {(cancelling.events as unknown as EventRow)?.name}
+                      {cancelling.total_amount > 0 && ` and start a refund of ${formatPKR(cancelling.total_amount)}`}. This cannot be undone.
+                    </p>
+                    {cancelling.total_amount > 0 && (
+                      <div className="mt-3 space-y-3">
+                        <p className="text-sm font-semibold text-navy-800 dark:text-white">Where should we send your refund?</p>
+                        <div className="grid grid-cols-3 gap-2">
+                          {(['jazzcash', 'easypaisa', 'bank'] as const).map((m) => (
+                            <button
+                              key={m}
+                              type="button"
+                              onClick={() => { setRefundMethod(m); setErr(null); }}
+                              className={`rounded-xl border-2 px-2 py-2.5 text-xs font-semibold transition ${refundMethod === m ? 'border-teal-500 bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300' : 'border-surface-200 dark:border-navy-600 text-surface-500 hover:border-teal-300'}`}
+                            >
+                              {m === 'jazzcash' ? 'JazzCash' : m === 'easypaisa' ? 'Easypaisa' : 'Bank account'}
+                            </button>
+                          ))}
+                        </div>
+                        <label className="block">
+                          <span className="text-sm font-medium text-navy-800 dark:text-surface-100 block mb-1.5">
+                            {refundMethod === 'bank' ? 'Bank account number / IBAN' : `${refundMethod === 'jazzcash' ? 'JazzCash' : 'Easypaisa'} mobile number`}
+                          </span>
+                          <input
+                            value={refundAccount}
+                            onChange={(e) => { setRefundAccount(e.target.value); setErr(null); }}
+                            placeholder={refundMethod === 'bank' ? 'e.g. PK36SCBL0000001123456702' : '03001234567'}
+                            inputMode={refundMethod === 'bank' ? 'text' : 'numeric'}
+                            className="w-full rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-700 px-3.5 py-2.5 text-sm dark:text-white focus:ring-2 focus:ring-teal-400"
+                          />
+                          <span className="text-[11px] text-surface-400 mt-1 block">The refund is sent to this account — only the last digits are stored for reference.</span>
+                        </label>
+                      </div>
+                    )}
+                    <div className="mt-4 flex gap-3">
+                      <Button variant="secondary" className="flex-1" onClick={() => setCancelling(null)}>Keep booking</Button>
+                      <Button variant="danger" className="flex-1" onClick={cancelBooking}>{cancelling.total_amount > 0 ? 'Confirm cancel & refund' : 'Confirm cancel'}</Button>
+                    </div>
+                  </div>
+                )}
               </Card>
             );
           })}
@@ -162,52 +206,6 @@ export default function MyTickets() {
         )}
       </Modal>
 
-      {/* cancel confirm */}
-      <Modal open={!!cancelling} onClose={() => setCancelling(null)} title="Cancel booking?">
-        {cancelling && (
-          <div>
-            {err && <div className="mb-3"><Alert kind="error">{err}</Alert></div>}
-            <p className="text-sm text-surface-500 dark:text-surface-400">
-              This will release {cancelling.quantity} seat{cancelling.quantity > 1 ? 's' : ''} for {(cancelling.events as unknown as EventRow)?.name}
-              {cancelling.total_amount > 0 && ` and start a refund of ${formatPKR(cancelling.total_amount)}`}. This cannot be undone.
-            </p>
-            {cancelling.total_amount > 0 && (
-              <div className="mt-4 space-y-3 rounded-xl border border-surface-200 dark:border-navy-600 p-4">
-                <p className="text-sm font-semibold text-navy-800 dark:text-white">Where should we send your refund?</p>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['jazzcash', 'easypaisa', 'bank'] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => { setRefundMethod(m); setErr(null); }}
-                      className={`rounded-xl border-2 px-2 py-2.5 text-xs font-semibold transition ${refundMethod === m ? 'border-teal-500 bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300' : 'border-surface-200 dark:border-navy-600 text-surface-500 hover:border-teal-300'}`}
-                    >
-                      {m === 'jazzcash' ? 'JazzCash' : m === 'easypaisa' ? 'Easypaisa' : 'Bank account'}
-                    </button>
-                  ))}
-                </div>
-                <label className="block">
-                  <span className="text-sm font-medium text-navy-800 dark:text-surface-100 block mb-1.5">
-                    {refundMethod === 'bank' ? 'Bank account number / IBAN' : `${refundMethod === 'jazzcash' ? 'JazzCash' : 'Easypaisa'} mobile number`}
-                  </span>
-                  <input
-                    value={refundAccount}
-                    onChange={(e) => { setRefundAccount(e.target.value); setErr(null); }}
-                    placeholder={refundMethod === 'bank' ? 'e.g. PK36SCBL0000001123456702' : '03001234567'}
-                    inputMode={refundMethod === 'bank' ? 'text' : 'numeric'}
-                    className="w-full rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-700 px-3.5 py-2.5 text-sm dark:text-white focus:ring-2 focus:ring-teal-400"
-                  />
-                  <span className="text-[11px] text-surface-400 mt-1 block">The refund is sent to this account — only the last digits are stored for reference.</span>
-                </label>
-              </div>
-            )}
-            <div className="mt-5 flex gap-3">
-              <Button variant="secondary" className="flex-1" onClick={() => setCancelling(null)}>Keep booking</Button>
-              <Button variant="danger" className="flex-1" onClick={cancelBooking}>{cancelling.total_amount > 0 ? 'Cancel & request refund' : 'Cancel booking'}</Button>
-            </div>
-          </div>
-        )}
-      </Modal>
     </div>
   );
 }
