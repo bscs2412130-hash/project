@@ -27,6 +27,9 @@ export interface Profile {
   contact_person: string | null;
   avatar_url: string | null;
   student_card_url: string | null;
+  avatar_path?: string | null;
+  student_document_path?: string | null;
+  identity_document_type?: 'student_id_card' | 'cnic' | null;
 }
 
 export type EventType = 'university_hosted' | 'society' | 'sponsored' | 'external';
@@ -70,6 +73,7 @@ export interface Booking {
   created_at: string;
   events?: EventRow;
   tickets?: Ticket[];
+  payments?: Payment[];
   profiles?: { full_name: string | null; student_id: string | null };
 }
 

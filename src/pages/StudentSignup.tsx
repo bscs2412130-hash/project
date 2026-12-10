@@ -26,6 +26,7 @@ export default function StudentSignup() {
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [cardFile, setCardFile] = useState<File | null>(null);
+  const [documentType, setDocumentType] = useState<'student_id_card' | 'cnic'>('student_id_card');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const photoRef = useRef<HTMLInputElement>(null);
@@ -105,25 +106,22 @@ export default function StudentSignup() {
       if (error) throw error;
       const uid = data.user!.id;
 
-      const avatarPath = `${uid}/avatar.jpg`;
-      const cardPath = `${uid}/student-card.${cardFile.type === 'application/pdf' ? 'pdf' : 'jpg'}`;
-      const up1 = await supabase.storage.from('student-docs').upload(avatarPath, photoFile, { upsert: true });
+      const avatarPath = `${uid}/avatar.${photoFile.type === 'image/png' ? 'png' : 'jpg'}`;
+      const cardPath = `${uid}/student-card.${cardFile.type === 'application/pdf' ? 'pdf' : cardFile.type === 'image/png' ? 'png' : 'jpg'}`;
+      const up1 = await supabase.storage.from('student-docs').upload(avatarPath, photoFile, { upsert: true, contentType: photoFile.type });
       if (up1.error) throw up1.error;
-      const up2 = await supabase.storage.from('student-docs').upload(cardPath, cardFile, { upsert: true });
+      const up2 = await supabase.storage.from('student-docs').upload(cardPath, cardFile, { upsert: true, contentType: cardFile.type });
       if (up2.error) throw up2.error;
 
-      const avatarUrl = supabase.storage.from('student-docs').getPublicUrl(avatarPath).data.publicUrl;
-      const cardUrl = supabase.storage.from('student-docs').getPublicUrl(cardPath).data.publicUrl;
-
-      const upd = await supabase.from('profiles').update({
-        full_name: fullName.trim(),
-        student_id: studentId.trim(),
-        university_id: uni.id,
-        avatar_url: avatarUrl,
-        student_card_url: cardUrl,
-        status: 'pending',
-      }).eq('id', uid);
-      if (upd.error) throw upd.error;
+      const { data: submission, error: submissionError } = await supabase.rpc('submit_student_verification', {
+        p_full_name: fullName.trim(),
+        p_student_id: studentId.trim(),
+        p_university_id: uni.id,
+        p_avatar_path: avatarPath,
+        p_student_document_path: cardPath,
+        p_identity_document_type: documentType,
+      });
+      if (submissionError || submission?.error) throw new Error('We could not submit your documents. Please try again.');
 
       navigate('/verification-pending');
     } catch (e2) {
@@ -197,15 +195,25 @@ export default function StudentSignup() {
               <input ref={photoRef} type="file" accept="image/jpeg,image/png" className="hidden" onChange={(e) => pickPhoto(e.target.files?.[0] ?? null)} />
             </div>
 
-            <div>
-              <p className="block text-sm font-medium text-navy-800 dark:text-surface-100 mb-1.5">Student ID card <span className="text-accent-500">*</span></p>
+            <div className="space-y-3">
+              <Select
+                label="Document type"
+                value={documentType}
+                onChange={(value) => setDocumentType(value as 'student_id_card' | 'cnic')}
+                options={[
+                  { value: 'student_id_card', label: 'University student ID card' },
+                  { value: 'cnic', label: 'CNIC' },
+                ]}
+              />
+              <p className="text-xs text-surface-500 dark:text-surface-400">Passports and unrelated documents are not accepted. Your administrator will inspect the document before approval.</p>
+              <p className="block text-sm font-medium text-navy-800 dark:text-surface-100 mb-1.5">Identity document <span className="text-accent-500">*</span></p>
               <button
                 type="button"
                 onClick={() => cardRef.current?.click()}
                 className="w-full border-2 border-dashed border-surface-300 dark:border-navy-600 rounded-xl p-5 flex flex-col items-center gap-2 hover:border-teal-400 transition"
               >
                 <Upload size={24} className="text-surface-400" />
-                <span className="text-xs text-surface-500 dark:text-surface-400">{cardFile ? cardFile.name : 'Tap to upload photo or PDF'}</span>
+                <span className="text-xs text-surface-500 dark:text-surface-400">{cardFile ? cardFile.name : 'Tap to upload a clear photo or PDF'}</span>
               </button>
               <input ref={cardRef} type="file" accept="image/jpeg,image/png,application/pdf" className="hidden" onChange={(e) => pickCard(e.target.files?.[0] ?? null)} />
             </div>
