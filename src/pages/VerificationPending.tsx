@@ -1,10 +1,24 @@
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { Card, Button, Spinner } from '@/components/ui';
+import { Card, Button, Spinner, Alert } from '@/components/ui';
+import { supabase } from '@/lib/supabase';
 import { Link } from 'react-router-dom';
 import { Clock, ShieldCheck, XCircle } from 'lucide-react';
 
 export default function VerificationPending() {
   const { profile } = useAuth();
+  const [rejectionReason, setRejectionReason] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (profile?.status !== 'rejected') return;
+    supabase
+      .from('admin_approvals')
+      .select('notes')
+      .eq('profile_id', profile.id)
+      .order('decided_at', { ascending: false })
+      .limit(1)
+      .then(({ data }) => setRejectionReason(data?.[0]?.notes ?? null));
+  }, [profile?.id, profile?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!profile) return <Spinner label="Loading your account…" />;
 
@@ -53,6 +67,13 @@ export default function VerificationPending() {
         </div>
         <h1 className="font-display text-xl font-bold text-navy-900 dark:text-white">{m.title}</h1>
         <p className="text-sm text-surface-500 dark:text-surface-400 mt-2">{m.body}</p>
+        {profile.status === 'rejected' && rejectionReason && (
+          <div className="mt-4 text-left">
+            <Alert kind="error">
+              <span className="font-semibold">Reason: </span>{rejectionReason}
+            </Alert>
+          </div>
+        )}
         <div className="mt-6 flex gap-3 justify-center">
           <Link to="/"><Button variant="secondary">Browse events</Button></Link>
         </div>

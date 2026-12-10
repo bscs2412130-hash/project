@@ -162,6 +162,8 @@ function Checkout({ bookingId, eventId, quantity, amount }: { bookingId: string;
   const [method, setMethod] = useState<'jazzcash' | 'easypaisa' | 'card'>('jazzcash');
   const [mobile, setMobile] = useState('');
   const [cardNo, setCardNo] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvc, setCardCvc] = useState('');
   const [otp, setOtp] = useState('');
   const [stage, setStage] = useState<'details' | 'otp' | 'processing' | 'success' | 'failed'>('details');
   const [err, setErr] = useState<string | null>(null);
@@ -171,6 +173,14 @@ function Checkout({ bookingId, eventId, quantity, amount }: { bookingId: string;
     setErr(null);
     if (method === 'card') {
       if (cardNo.replace(/\s/g, '').length < 12) { setErr('Enter a valid card number.'); return; }
+      const m = cardExpiry.match(/^(\d{2})\s*\/\s*(\d{2})$/);
+      if (!m) { setErr('Enter the expiry as MM/YY.'); return; }
+      const mm = Number(m[1]);
+      const yy = 2000 + Number(m[2]);
+      if (mm < 1 || mm > 12) { setErr('Expiry month must be between 01 and 12.'); return; }
+      const expiryEnd = new Date(yy, mm, 1);
+      if (expiryEnd <= new Date()) { setErr('This card has expired — check the expiry date.'); return; }
+      if (!/^\d{3,4}$/.test(cardCvc)) { setErr('Enter the 3 or 4 digit CVC from the back of the card.'); return; }
     } else {
       const normalizedMobile = mobile.replace(/\D/g, '');
       if (normalizedMobile.length !== 11 || !normalizedMobile.startsWith('03')) {
@@ -262,13 +272,39 @@ function Checkout({ bookingId, eventId, quantity, amount }: { bookingId: string;
                 <span className="text-sm font-medium text-navy-800 dark:text-surface-100 block mb-1.5">Card number</span>
                 <input
                   value={cardNo}
-                  onChange={(e) => setCardNo(e.target.value.replace(/[^\d]/g, '').replace(/(.{4})/g, '$1 ').trim().slice(0, 19))}
+                  onChange={(e) => { setCardNo(e.target.value.replace(/[^\d]/g, '').replace(/(.{4})/g, '$1 ').trim().slice(0, 19)); setErr(null); }}
                   placeholder="4111 1111 1111 1111"
                   inputMode="numeric"
                   className="w-full rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-700 px-3.5 py-2.5 text-sm dark:text-white focus:ring-2 focus:ring-teal-400"
                 />
               </label>
-              <p className="text-[11px] text-surface-400">Card details are processed by a tokenized sandbox gateway — UniPass never stores card numbers.</p>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="text-sm font-medium text-navy-800 dark:text-surface-100 block mb-1.5">Expiry</span>
+                  <input
+                    value={cardExpiry}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+                      setCardExpiry(digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits);
+                      setErr(null);
+                    }}
+                    placeholder="MM/YY"
+                    inputMode="numeric"
+                    className="w-full rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-700 px-3.5 py-2.5 text-sm dark:text-white focus:ring-2 focus:ring-teal-400"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-sm font-medium text-navy-800 dark:text-surface-100 block mb-1.5">CVC</span>
+                  <input
+                    value={cardCvc}
+                    onChange={(e) => { setCardCvc(e.target.value.replace(/\D/g, '').slice(0, 4)); setErr(null); }}
+                    placeholder="123"
+                    inputMode="numeric"
+                    className="w-full rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-700 px-3.5 py-2.5 text-sm dark:text-white focus:ring-2 focus:ring-teal-400"
+                  />
+                </label>
+              </div>
+              <p className="text-[11px] text-surface-400">Card details are processed by a tokenized sandbox gateway — UniPass never stores your card number, expiry or CVC.</p>
             </div>
           ) : (
             <label className="block">
@@ -303,7 +339,7 @@ function Checkout({ bookingId, eventId, quantity, amount }: { bookingId: string;
             className="w-full rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-700 px-3.5 py-3 text-center text-2xl font-bold tracking-[0.5em] dark:text-white focus:ring-2 focus:ring-teal-400"
           />
           {err && <div className="mt-3"><Alert kind="error">{err}</Alert></div>}
-          <Button className="w-full mt-4" onClick={verify}>Verify & pay {formatPKR(amount)}</Button>
+          <Button className="w-full mt-4" onClick={() => { setOtp(''); verify(); }}>Verify & pay {formatPKR(amount)}</Button>
         </>
       )}
     </div>

@@ -5,37 +5,37 @@
 - UniPass: mobile-first university event ticketing & attendance management web app (Vite + React).
 - Multi-university support; SZABIST, IBA, IoBM pre-loaded, admin can add more.
 - Three roles:
-  - **Students**: register with university email (validated against approved domains, e.g. szabist.pk), upload profile photo (white-background guidelines) + student ID for verification, browse searchable/filterable event marketplace, book seats (overselling prevented at DB level), pay via sandbox JazzCash/Easypaisa/card with OTP step (sandbox code: 1234), receive QR tickets, cancel before cutoff with automatic refunds, rate attended events.
-  - **Organizers**: dashboard with revenue, tickets sold, attendance %, feedback analytics; create/edit events, view bookings, CSV export, issue complimentary tickets (faculty/VIP/sponsor/special invitation), camera gate scanner showing attendee photo for verification; rejects duplicates, cancellations, refunds, wrong-event tickets; offline scan mode with queue + sync on reconnect.
-  - **Super admins**: approve organizer applications, verify students, manage universities.
+  - **Students**: register with university email (domain-validated), upload profile photo + ID document (student ID card or CNIC) for verification, browse/filterable event marketplace, book seats (overselling prevented at DB level), pay via sandbox JazzCash/Easypaisa/card with OTP (sandbox code 1234), cancel before cutoff with refunds, rate attended events.
+  - **Organizers**: dashboard analytics, create/edit events, CSV export, complimentary tickets, camera gate scanner with attendee-photo verification, rejects duplicates/cancellations/refunds/wrong-event tickets, offline scan mode with queue + sync.
+  - **Super admins**: approve organizers, verify students (document review), manage universities.
 
 ## Brand personality & voice
 
 - No explicit brand guidance yet; product implies trustworthy, official, campus-oriented tone.
-- Not cookie-cutter; polished, production-worthy (per `.bolt/prompt` global instructions).
+- Polished, non-cookie-cutter, production-worthy (per `.bolt/prompt` global instructions).
 
 ## Visual design & UX direction
 
-- Tailwind CSS + lucide-react for icons (logos included); lucide icons used for logos per global instructions.
-- `@/` path alias for imports (maps to `src/`).
-- Mobile-first; student flows (browse → book → pay → ticket) should be touch-friendly; scanner UI is a camera-first gate experience.
+- Tailwind CSS + lucide-react icons; `@/` path alias (maps to `src/`).
+- Mobile-first; touch-friendly student flows; scanner is a camera-first gate UI.
+- Transaction History convention: outgoing arrow + deducted amount for payments; incoming (green plus) arrow for refunds, with refund destination shown (e.g. "Easypaisa ••1234").
+- Admin verification UI: "Review" button per student opens side-by-side photo + ID document view (with PDF open support), one-click approve, and rejection requires typing a reason which is surfaced to the student on their verification screen.
+- Refund UX: on cancelling a paid booking, a "Where should we send your refund?" selector (JazzCash / Easypaisa / bank account) with validation of mobile number (11 digits starting 03) or account number.
+- Card payment form: expiry (MM/YY, expired-card and invalid-month checks) and CVC (3–4 digits) fields.
 
 ## Decisions, constraints & rationale
 
-- Tech: Vite + React, JSX, React hooks; avoid installing extra UI/icon/theme packages unless necessary (per `.bolt/prompt`).
-- Schema: `tickets.booking_id` was made nullable to support complimentary tickets (no booking) — the `issue_complimentary` function required this fix.
-- Realistic demo seed data in DB: demo accounts, events, bookings, payments, scans, feedback.
+- Tech: Vite + React, JSX, React hooks; no extra UI/icon/theme packages unless necessary (per `.bolt/prompt`).
+- `tickets.booking_id` nullable to support complimentary tickets (required by `issue_complimentary` function).
+- Refund destinations: only last 4 digits of the account/number stored for privacy; card expiry/CVC validated at payment time only, never stored.
 - Demo accounts (password `DemoPass123!`): `admin@unipass.pk`, `media.society@szabist.pk`, `ayesha@szabist.pk`.
-- Payments sandbox-only (JazzCash/Easypaisa/card); OTP step uses code 1234.
-- Overselling protection enforced at database level.
-- CSV export for bookings; refunds automatic on pre-cutoff cancellation.
-- Notification log table + deduplication exist, ready for an edge function; real email/WhatsApp delivery not yet wired.
-- Feedback ratings restricted to attendees of the event.
-- Typecheck and production build verified passing.
+- Payments sandbox-only; OTP code 1234. Overselling protection at DB level; automatic refunds on pre-cutoff cancellation.
+- Notification log table + deduplication exist, ready for an edge function; real email/WhatsApp delivery not wired.
+- Feedback ratings restricted to attendees. Typecheck and production build verified passing.
 
 ## Open questions & assumptions
 
-- Which real payment provider keys will be used for production?
+- Production payment provider keys? Refund channel for real payouts — does the chosen provider support automated payouts to JazzCash/Easypaisa/bank?
 - Email/WhatsApp delivery: which edge function/provider will plug into the notification log?
-- Additional universities/domains beyond SZABIST, IBA, IoBM?
-- Check-in scanner: any hardware/device constraints beyond browser camera?
+- Additional universities/email domains beyond SZABIST, IBA, IoBM?
+- Scanner: any hardware/device constraints beyond browser camera?

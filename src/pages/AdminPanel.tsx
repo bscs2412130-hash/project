@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
-import { ShieldCheck, Building2, UserCheck, UserX, Plus } from 'lucide-react';
+import { ShieldCheck, Building2, UserCheck, UserX, Plus, Eye, FileText, Camera } from 'lucide-react';
 import { Card, Badge, Button, Spinner, EmptyState, Modal, Input, PageHeader, Alert } from '@/components/ui';
 import type { Profile, University } from '@/lib/types';
 type ProfileRow = Profile & { universities?: { name: string } | null };
@@ -15,6 +15,7 @@ export default function AdminPanel() {
   const [universities, setUniversities] = useState<University[]>([]);
   const [loading, setLoading] = useState(true);
   const [showUni, setShowUni] = useState(false);
+  const [reviewing, setReviewing] = useState<Profile | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   async function load() {
@@ -51,10 +52,15 @@ export default function AdminPanel() {
     await load();
   }
 
-  async function setStudentStatus(p: Profile, status: 'active' | 'rejected' | 'suspended') {
+  async function setStudentStatus(p: Profile, status: 'active' | 'rejected' | 'suspended', notes?: string) {
     setErr(null);
-    const { data, error } = await supabase.rpc('admin_set_profile_status', { p_profile_id: p.id, p_status: status });
+    if (status === 'rejected' && (!notes || !notes.trim())) { setErr('A rejection reason is required.'); return; }
+    const { data, error } = await supabase.rpc('admin_review_student', { p_profile_id: p.id, p_status: status, p_notes: notes?.trim() || null });
     if (error || data?.error) { setErr('Could not update the account. Try again.'); return; }
+    await supabase.from('notifications').insert({
+      user_id: p.id, kind: `student_${status === 'active' ? 'approved' : 'rejected'}`, channel: 'email',
+      recipient: p.id, payload: { reason: notes?.trim() ?? null },
+    }).then(() => {}, () => {});
     await load();
   }
 
@@ -135,8 +141,7 @@ export default function AdminPanel() {
                         </td>
                         <td className="py-2.5">
                           <div className="flex gap-1.5">
-                            {s.status !== 'active' && <Button variant="secondary" className="!py-1.5 !px-2.5 text-xs" onClick={() => setStudentStatus(s, 'active')}>Approve</Button>}
-                            {s.status === 'pending' && <Button variant="ghost" className="!py-1.5 !px-2.5 text-xs text-red-600" onClick={() => setStudentStatus(s, 'rejected')}>Reject</Button>}
+                            <Button variant="secondary" className="!py-1.5 !px-2.5 text-xs" onClick={() => setReviewing(s)}><Eye size={13} /> Review</Button>
                           </div>
                         </td>
                       </tr>
@@ -181,8 +186,120 @@ export default function AdminPanel() {
         </div>
       )}
 
+      {reviewing && (
+        <StudentReviewModal
+          student={reviewing}
+          onClose={() => setReviewing(null)}
+          onDecision={setStudentStatus}
+        />
+      )}
+
       {showUni && <AddUniversity open onClose={() => setShowUni(false)} onSaved={async () => { setShowUni(false); await load(); }} />}
     </div>
+  );
+}
+
+function StudentReviewModal({ student, onClose, onDecision }: {
+  student: Profile;
+  onClose: () => void;
+  onDecision: (p: Profile, status: 'active' | 'rejected' | 'suspended', notes?: string) => void;
+}) {
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [docUrl, setDocUrl] = useState<string | null>(null);
+  const [docFailed, setDocFailed] = useState(false);
+  const [reason, setReason] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const docIsPdf = student.student_document_path?.endsWith('.pdf');
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      if (student.avatar_path) {
+        const { data } = await supabase.storage.from('student-docs').createSignedUrl(student.avatar_path, 300);
+        if (active && data?.signedUrl) setPhotoUrl(data.signedUrl);
+      }
+      if (student.student_document_path && !docIsPdf) {
+        const { data } = await supabase.storage.from('student-docs').createSignedUrl(student.student_document_path, 300);
+        if (active && data?.signedUrl) setDocUrl(data.signedUrl);
+      }
+    })();
+    return () => { active = false; };
+  }, [student.avatar_path, student.student_document_path, docIsPdf]);
+
+  function decide(status: 'active' | 'rejected') {
+    setErr(null);
+    if (status === 'rejected' && reason.trim().length < 5) {
+      setErr('Write a short reason so the student knows what to fix, e.g. “ID card photo is not clear”.');
+      return;
+    }
+    setBusy(true);
+    onDecision(student, status, reason);
+    setBusy(false);
+    onClose();
+  }
+
+  return (
+    <Modal open onClose={onClose} title="Review student verification">
+      <div className="space-y-4">
+        <div className="rounded-xl bg-surface-100 dark:bg-navy-700 p-4">
+          <p className="font-semibold text-navy-900 dark:text-white">{student.full_name}</p>
+          <p className="text-xs text-surface-500 dark:text-surface-400 mt-0.5">
+            Student ID: <span className="font-mono">{student.student_id ?? '—'}</span>
+            {student.identity_document_type && (
+              <> · Document: <span className="font-semibold">{student.identity_document_type === 'cnic' ? 'CNIC' : 'Student ID card'}</span></>
+            )}
+          </p>
+          <Badge tone={student.status === 'active' ? 'success' : student.status === 'pending' ? 'warning' : 'error'}>{student.status}</Badge>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <p className="text-xs font-medium text-surface-500 dark:text-surface-400 mb-1.5 flex items-center gap-1"><Camera size={12} /> Profile photo</p>
+            {photoUrl ? (
+              <img src={photoUrl} alt="Student profile" className="w-full aspect-square rounded-xl object-cover border border-surface-200 dark:border-navy-600" />
+            ) : (
+              <div className="w-full aspect-square rounded-xl bg-surface-100 dark:bg-navy-700 grid place-items-center text-xs text-surface-400">No photo uploaded</div>
+            )}
+          </div>
+          <div>
+            <p className="text-xs font-medium text-surface-500 dark:text-surface-400 mb-1.5 flex items-center gap-1"><FileText size={12} /> Identity document</p>
+            {docUrl ? (
+              <img src={docUrl} alt="Identity document" className="w-full aspect-square rounded-xl object-cover border border-surface-200 dark:border-navy-600" />
+            ) : docIsPdf ? (
+              <a
+                href="#"
+                onClick={async (e) => {
+                  e.preventDefault();
+                  const { data } = await supabase.storage.from('student-docs').createSignedUrl(student.student_document_path!, 300);
+                  if (data?.signedUrl) window.open(data.signedUrl, '_blank', 'noopener');
+                }}
+                className="w-full aspect-square rounded-xl bg-surface-100 dark:bg-navy-700 grid place-items-center text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline"
+              >
+                Open PDF document
+              </a>
+            ) : docFailed ? (
+              <div className="w-full aspect-square rounded-xl bg-surface-100 dark:bg-navy-700 grid place-items-center text-xs text-surface-400">Preview unavailable</div>
+            ) : (
+              <div className="w-full aspect-square rounded-xl bg-surface-100 dark:bg-navy-700 grid place-items-center text-xs text-surface-400">Loading preview…</div>
+            )}
+          </div>
+        </div>
+
+        <Input
+          label="Rejection reason (required when rejecting)"
+          value={reason}
+          onChange={(v) => { setReason(v); setErr(null); }}
+          placeholder="e.g. ID card photo is not clear — please re-upload"
+          hint="The student sees this reason on their verification screen."
+        />
+        {err && <Alert kind="error">{err}</Alert>}
+        <div className="flex gap-2">
+          <Button variant="secondary" className="flex-1" onClick={() => decide('rejected')} disabled={busy}>Reject with reason</Button>
+          <Button className="flex-1" onClick={() => decide('active')} disabled={busy}>Approve</Button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 

@@ -9,6 +9,8 @@ import type { Payment, Refund } from '@/lib/types';
 type PaymentRow = Payment & { bookings?: { booking_code: string; events?: { name: string } } | null };
 type RefundRow = Refund & { bookings?: { booking_code: string; events?: { name: string } } | null };
 
+const refundMethodNames: Record<string, string> = { jazzcash: 'JazzCash', easypaisa: 'Easypaisa', bank: 'Bank account' };
+
 export default function Transactions() {
   const { profile } = useAuth();
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -42,7 +44,7 @@ export default function Transactions() {
         <Card key={p.id} className="p-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className={`shrink-0 h-9 w-9 rounded-full grid place-items-center ${p.status === 'success' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/40' : p.status === 'failed' ? 'bg-red-50 text-red-500 dark:bg-red-900/40' : 'bg-amber-50 text-amber-600 dark:bg-amber-900/40'}`}>
-              {p.status === 'failed' ? <ArrowUpRight size={16} /> : <ArrowDownLeft size={16} />}
+              <ArrowUpRight size={16} />
             </div>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-navy-900 dark:text-white truncate">
@@ -54,7 +56,7 @@ export default function Transactions() {
             </div>
           </div>
           <div className="text-right shrink-0">
-            <p className="text-sm font-bold text-navy-900 dark:text-white">{formatPKR(p.amount)}</p>
+            <p className="text-sm font-bold text-navy-900 dark:text-white">{p.status === 'success' ? '−' : ''}{formatPKR(p.amount)}</p>
             <Badge tone={payTone[p.status]}>{p.status}</Badge>
           </div>
         </Card>
@@ -68,11 +70,13 @@ export default function Transactions() {
         <Card key={r.id} className="p-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="shrink-0 h-9 w-9 rounded-full grid place-items-center bg-sky-50 text-sky-600 dark:bg-sky-900/40">
-              <ArrowUpRight size={16} />
+              <ArrowDownLeft size={16} />
             </div>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-navy-900 dark:text-white truncate">Refund — {r.bookings?.events?.name ?? 'Booking'}</p>
-              <p className="text-xs text-surface-500 dark:text-surface-400">{formatDateTime(r.created_at)} · {r.gateway_ref ?? 'processing'}</p>
+              <p className="text-xs text-surface-500 dark:text-surface-400">
+                {formatDateTime(r.created_at)} · {r.refund_method ? `${refundMethodNames[r.refund_method]} ••${r.refund_account_last4 ?? '····'}` : 'payout details pending'}{r.gateway_ref ? ` · ${r.gateway_ref}` : ''}
+              </p>
             </div>
           </div>
           <div className="text-right shrink-0">

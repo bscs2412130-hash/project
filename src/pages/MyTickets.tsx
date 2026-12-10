@@ -13,6 +13,8 @@ export default function MyTickets() {
   const [loading, setLoading] = useState(true);
   const [viewing, setViewing] = useState<{ booking: Booking; tickets: Ticket[] } | null>(null);
   const [cancelling, setCancelling] = useState<Booking | null>(null);
+  const [refundMethod, setRefundMethod] = useState<'jazzcash' | 'easypaisa' | 'bank'>('jazzcash');
+  const [refundAccount, setRefundAccount] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -29,22 +31,47 @@ export default function MyTickets() {
 
   useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [profile?.id]);
 
+  function openCancel(b: Booking) {
+    setErr(null);
+    setRefundMethod('jazzcash');
+    setRefundAccount('');
+    setCancelling(b);
+  }
+
   async function cancelBooking() {
     if (!cancelling) return;
     setErr(null);
-    const { data, error } = await supabase.rpc('cancel_booking', { p_booking_id: cancelling.id });
+    const paid = cancelling.total_amount > 0;
+    const account = refundAccount.trim();
+    if (paid) {
+      if (refundMethod === 'bank') {
+        if (!/^[A-Za-z0-9]{6,34}$/.test(account.replace(/\s/g, ''))) { setErr('Enter a valid bank account number (6–34 letters or digits).'); return; }
+      } else if (!/^03\d{9}$/.test(account.replace(/\D/g, ''))) {
+        setErr(`Enter the 11-digit ${refundMethod === 'jazzcash' ? 'JazzCash' : 'Easypaisa'} mobile number, e.g. 03001234567.`);
+        return;
+      }
+    }
+    const { data, error } = await supabase.rpc('cancel_booking_with_refund', {
+      p_booking_id: cancelling.id,
+      p_refund_method: paid ? refundMethod : null,
+      p_refund_account: paid ? account.replace(/\s/g, '') : null,
+    });
     if (error || !data || data.error) {
       const reason = data?.error;
       setErr(reason === 'cancellation_cutoff_passed'
         ? 'The cancellation cutoff for this event has passed.'
         : reason === 'not_cancellable'
         ? 'This booking can no longer be cancelled.'
+        : reason === 'refund_destination_required'
+        ? 'Choose where the refund should be sent.'
+        : reason === 'invalid_refund_account'
+        ? 'The account you entered is not valid. Check it and try again.'
         : 'Could not cancel the booking. Try again.');
       return;
     }
     setCancelling(null);
     setMsg(data.refund_initiated
-      ? 'Booking cancelled. A refund has been initiated and will appear in your transaction history.'
+      ? `Booking cancelled. Your refund of ${formatPKR(data.refund_amount ?? cancelling.total_amount)} has been initiated and will appear in your transaction history.`
       : 'Booking cancelled. Seats released.');
     await load();
   }
@@ -96,7 +123,7 @@ export default function MyTickets() {
                     <TicketIcon size={15} /> View QR ticket{tickets.length > 1 ? 's' : ''}
                   </Button>
                   {(b.status === 'confirmed' || b.status === 'pending_payment') && (
-                    <Button variant="ghost" onClick={() => setCancelling(b)}>
+                    <Button variant="ghost" onClick={() => openCancel(b)}>
                       <XCircle size={15} /> Cancel booking
                     </Button>
                   )}
@@ -142,11 +169,41 @@ export default function MyTickets() {
             {err && <div className="mb-3"><Alert kind="error">{err}</Alert></div>}
             <p className="text-sm text-surface-500 dark:text-surface-400">
               This will release {cancelling.quantity} seat{cancelling.quantity > 1 ? 's' : ''} for {(cancelling.events as unknown as EventRow)?.name}
-              {cancelling.total_amount > 0 && ' and start a refund of ' + formatPKR(cancelling.total_amount)}. This cannot be undone.
+              {cancelling.total_amount > 0 && ` and start a refund of ${formatPKR(cancelling.total_amount)}`}. This cannot be undone.
             </p>
+            {cancelling.total_amount > 0 && (
+              <div className="mt-4 space-y-3 rounded-xl border border-surface-200 dark:border-navy-600 p-4">
+                <p className="text-sm font-semibold text-navy-800 dark:text-white">Where should we send your refund?</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['jazzcash', 'easypaisa', 'bank'] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => { setRefundMethod(m); setErr(null); }}
+                      className={`rounded-xl border-2 px-2 py-2.5 text-xs font-semibold transition ${refundMethod === m ? 'border-teal-500 bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300' : 'border-surface-200 dark:border-navy-600 text-surface-500 hover:border-teal-300'}`}
+                    >
+                      {m === 'jazzcash' ? 'JazzCash' : m === 'easypaisa' ? 'Easypaisa' : 'Bank account'}
+                    </button>
+                  ))}
+                </div>
+                <label className="block">
+                  <span className="text-sm font-medium text-navy-800 dark:text-surface-100 block mb-1.5">
+                    {refundMethod === 'bank' ? 'Bank account number / IBAN' : `${refundMethod === 'jazzcash' ? 'JazzCash' : 'Easypaisa'} mobile number`}
+                  </span>
+                  <input
+                    value={refundAccount}
+                    onChange={(e) => { setRefundAccount(e.target.value); setErr(null); }}
+                    placeholder={refundMethod === 'bank' ? 'e.g. PK36SCBL0000001123456702' : '03001234567'}
+                    inputMode={refundMethod === 'bank' ? 'text' : 'numeric'}
+                    className="w-full rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-700 px-3.5 py-2.5 text-sm dark:text-white focus:ring-2 focus:ring-teal-400"
+                  />
+                  <span className="text-[11px] text-surface-400 mt-1 block">The refund is sent to this account — only the last digits are stored for reference.</span>
+                </label>
+              </div>
+            )}
             <div className="mt-5 flex gap-3">
               <Button variant="secondary" className="flex-1" onClick={() => setCancelling(null)}>Keep booking</Button>
-              <Button variant="danger" className="flex-1" onClick={cancelBooking}>Cancel booking</Button>
+              <Button variant="danger" className="flex-1" onClick={cancelBooking}>{cancelling.total_amount > 0 ? 'Cancel & request refund' : 'Cancel booking'}</Button>
             </div>
           </div>
         )}

@@ -111,6 +111,8 @@ export interface Refund {
   amount: number;
   status: 'pending' | 'processing' | 'completed' | 'failed';
   gateway_ref: string | null;
+  refund_method?: 'jazzcash' | 'easypaisa' | 'bank' | null;
+  refund_account_last4?: string | null;
   created_at: string;
 }
 
