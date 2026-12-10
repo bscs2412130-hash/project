@@ -15,6 +15,7 @@ export default function EventDetail() {
   const [qty, setQty] = useState(1);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [bookingId, setBookingId] = useState<string | null>(null);
+  const [freeConfirmed, setFreeConfirmed] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -58,6 +59,10 @@ export default function EventDetail() {
     setBusy(false);
     if (error || !data || data.error) {
       setErr(data?.error === 'sold_out' ? 'Not enough seats remaining.' : data?.error === 'booking_deadline_passed' ? 'Booking deadline has passed.' : 'Could not start the booking. Try again.');
+      return;
+    }
+    if (data.confirmed) {
+      setFreeConfirmed(true);
       return;
     }
     setBookingId(data.booking_id);
@@ -141,7 +146,7 @@ export default function EventDetail() {
               loading={busy}
               onClick={startBooking}
             >
-              {canBook ? `Book ${qty} ticket${qty > 1 ? 's' : ''} — ${formatPKR(event.ticket_price * qty)}` : 'Unavailable'}
+              {canBook ? (event.ticket_price > 0 ? `Book ${qty} ticket${qty > 1 ? 's' : ''} — ${formatPKR(event.ticket_price * qty)}` : `Book ${qty} free ticket${qty > 1 ? 's' : ''}`) : 'Unavailable'}
             </Button>
             <p className="mt-2 text-[11px] text-center text-surface-400">Booking deadline: {formatDateTime(event.booking_deadline)}</p>
           </Card>
@@ -151,6 +156,19 @@ export default function EventDetail() {
       {bookingOpen && bookingId && (
         <Modal open onClose={() => setBookingOpen(false)} title="Complete your booking">
           <Checkout bookingId={bookingId} eventId={event.id} quantity={qty} amount={event.ticket_price * qty} />
+        </Modal>
+      )}
+
+      {freeConfirmed && (
+        <Modal open onClose={() => setFreeConfirmed(false)} title="Booking confirmed">
+          <div className="text-center py-4">
+            <div className="mx-auto mb-4 h-14 w-14 rounded-full bg-emerald-50 dark:bg-emerald-900/40 grid place-items-center text-emerald-500 text-2xl">✓</div>
+            <h3 className="font-display font-bold text-lg text-navy-900 dark:text-white">You're going!</h3>
+            <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">
+              {qty} ticket{qty > 1 ? 's' : ''} for {(event as EventRow).name} — this event is free, so no payment is needed.
+            </p>
+            <Button className="mt-6 w-full" onClick={() => navigate('/tickets')}>View my tickets</Button>
+          </div>
         </Modal>
       )}
     </div>
