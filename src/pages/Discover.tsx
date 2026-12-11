@@ -75,7 +75,7 @@ export default function Discover() {
         <div className="relative px-6 py-10 sm:px-10 sm:py-14">
           <p className="text-teal-200 font-semibold text-sm mb-2">Pakistan's campus event passport</p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold leading-tight">Discover events across your universities</h1>
-          <p className="text-surface-200 text-sm sm:text-base mt-3 max-w-lg">Book verified digital tickets, pay with JazzCash, Easypaisa or card, and walk in with a QR code.</p>
+          <p className="text-surface-200 text-sm sm:text-base mt-3 max-w-lg">Find something happening on campus, reserve your spot, and show your QR ticket at the gate.</p>
         </div>
       </div>
 
@@ -160,7 +160,7 @@ export default function Discover() {
                 <Card className="overflow-hidden h-full transition-all duration-200 group-hover:shadow-pop group-hover:-translate-y-0.5">
                   <div className="relative h-40 bg-navy-100 dark:bg-navy-700">
                     {e.cover_url ? (
-                      <img src={e.cover_url} alt="" className="h-full w-full object-cover" loading="lazy" />
+                      <img src={e.cover_url} alt={e.name} className="h-full w-full object-cover" loading="lazy" />
                     ) : (
                       <div className="h-full grid place-items-center text-navy-300 dark:text-navy-500"><Ticket size={40} /></div>
                     )}

@@ -77,7 +77,7 @@ export default function EventDetail() {
 
       <div className="relative h-56 sm:h-72 rounded-3xl overflow-hidden bg-navy-100 dark:bg-navy-700 mb-6">
         {event.cover_url ? (
-          <img src={event.cover_url} alt="" className="h-full w-full object-cover" />
+          <img src={event.cover_url} alt={event.name} className="h-full w-full object-cover" />
         ) : (
           <div className="h-full grid place-items-center text-navy-300 dark:text-navy-500"><TicketIcon size={56} /></div>
         )}

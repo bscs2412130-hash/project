@@ -57,14 +57,18 @@ export default function OrganizerDashboard() {
 
   const stats = useMemo(() => {
     const paidTickets = bookings.flatMap((b) => (b.tickets as unknown as TicketT[]) ?? []).filter((t) => !t.is_complimentary);
-    const scanned = bookings.flatMap((b) => (b.tickets as unknown as TicketT[]) ?? []).filter((t) => t.status === 'used');
+    const activePaidTickets = paidTickets.filter((t) => t.status === 'valid' || t.status === 'used');
+    const scannedPaidTickets = activePaidTickets.filter((t) => t.status === 'used');
+    const activeComplimentary = comps.filter((c) => c.tickets?.status === 'valid' || c.tickets?.status === 'used');
+    const scannedComplimentary = activeComplimentary.filter((c) => c.tickets?.status === 'used');
     const revenue = bookings.filter((b) => b.status === 'confirmed' || b.status === 'checked_in').reduce((s, b) => s + Number(b.total_amount), 0);
     return {
-      totalTickets: paidTickets.length,
-      comps: comps.length,
+      totalTickets: activePaidTickets.length,
+      comps: activeComplimentary.length,
+      bookedSeats: activePaidTickets.length + activeComplimentary.length,
       revenue,
-      validBooked: paidTickets.filter((t) => t.status === 'valid' || t.status === 'used').length + scanned.length,
-      scanned: scanned.length,
+      validBooked: activePaidTickets.length + activeComplimentary.length,
+      scanned: scannedPaidTickets.length + scannedComplimentary.length,
     };
   }, [bookings, comps]);
 
@@ -159,7 +163,7 @@ export default function OrganizerDashboard() {
             <h3 className="font-semibold text-navy-900 dark:text-white mb-3 flex items-center gap-2"><Users size={16} className="text-teal-500" />Capacity & attendance</h3>
             <div className="space-y-3 text-sm">
               <Row label="Total capacity" value={String(ev.total_capacity)} />
-              <Row label="Seats booked (paid + comp)" value={String(ev.booked_seats)} />
+              <Row label="Seats booked (paid + comp)" value={String(stats.bookedSeats)} />
               <Row label="Paid tickets" value={String(stats.totalTickets)} />
               <Row label="Complimentary tickets" value={String(stats.comps)} />
               <Row label="Successfully scanned" value={String(stats.scanned)} />
