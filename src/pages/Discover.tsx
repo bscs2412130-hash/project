@@ -70,10 +70,13 @@ export default function Discover() {
   return (
     <div>
       {/* hero */}
-      <div className="relative overflow-hidden rounded-3xl bg-navy-600 dark:bg-navy-800 text-white mb-6">
-        <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_30%_20%,#0E8A8A_0%,transparent_50%),radial-gradient(circle_at_80%_80%,#f95a16_0%,transparent_45%)]" />
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-navy-700 via-navy-600 to-teal-700 text-white mb-6 shadow-pop">
+        <div className="absolute inset-0 opacity-30 bg-[radial-gradient(circle_at_25%_15%,#0E8A8A_0%,transparent_50%),radial-gradient(circle_at_85%_85%,#f95a16_0%,transparent_45%)]" />
+        <div className="absolute -right-10 -top-10 h-48 w-48 rounded-full bg-teal-400/10 blur-2xl" />
         <div className="relative px-6 py-10 sm:px-10 sm:py-14">
-          <p className="text-teal-200 font-semibold text-sm mb-2">Pakistan's campus event passport</p>
+          <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-teal-100 font-semibold text-xs mb-3">
+            <Compass size={13} /> Pakistan's campus event passport
+          </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold leading-tight">Discover events across your universities</h1>
           <p className="text-surface-200 text-sm sm:text-base mt-3 max-w-lg">Find something happening on campus, reserve your spot, and show your QR ticket at the gate.</p>
         </div>
@@ -168,15 +171,20 @@ export default function Discover() {
                       <Badge tone="info">{typeLabels[e.event_type] ?? e.event_type}</Badge>
                       {!past && !soldOut && remaining <= 10 && <Badge tone="warning">{remaining} left</Badge>}
                     </div>
+                    <div className="absolute bottom-3 right-3">
+                      <span className="rounded-full bg-white/95 dark:bg-navy-900/90 px-3 py-1 text-xs font-bold text-navy-900 dark:text-white shadow-sm">
+                        {e.ticket_price > 0 ? formatPKR(e.ticket_price) : 'Free'}
+                      </span>
+                    </div>
                   </div>
                   <div className="p-4">
-                    <h3 className="font-display font-bold text-navy-900 dark:text-white leading-snug line-clamp-2">{e.name}</h3>
+                    <h3 className="font-display font-bold text-navy-900 dark:text-white leading-snug line-clamp-2 group-hover:text-teal-600 dark:group-hover:text-teal-300 transition-colors">{e.name}</h3>
                     <div className="mt-2 space-y-1 text-xs text-surface-500 dark:text-surface-400">
                       <p className="flex items-center gap-1.5"><CalendarDays size={13} className="shrink-0" />{formatDateTime(e.starts_at)}</p>
                       <p className="flex items-center gap-1.5"><MapPin size={13} className="shrink-0" />{e.venue} · {e.universities?.name}</p>
                     </div>
                     <div className="mt-3 flex items-center justify-between">
-                      <span className="font-bold text-navy-900 dark:text-white text-sm">{e.ticket_price > 0 ? formatPKR(e.ticket_price) : 'Free'}</span>
+                      <span className="text-xs font-medium text-surface-500 dark:text-surface-400">{e.universities?.name}</span>
                       {soldOut ? <Badge tone="error">Sold out</Badge> : past ? <Badge>Scheduled</Badge> : <Badge tone="success">Book now</Badge>}
                     </div>
                   </div>

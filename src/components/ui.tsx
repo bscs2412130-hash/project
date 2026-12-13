@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react';
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`bg-white dark:bg-navy-800 rounded-2xl shadow-card border border-surface-200 dark:border-navy-700 ${className}`}>
+    <div className={`bg-white dark:bg-navy-800 rounded-2xl shadow-card border border-surface-200/80 dark:border-navy-700 transition-shadow duration-300 ${className}`}>
       {children}
     </div>
   );
@@ -20,13 +20,13 @@ export function Button({
   className?: string;
   loading?: boolean;
 }) {
-  const base = 'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 focus-visible:ring-offset-2';
+  const base = 'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 focus-visible:ring-offset-2 active:scale-[0.97]';
   const styles = {
-    primary: 'bg-teal-500 hover:bg-teal-600 text-white shadow-sm hover:shadow-md active:scale-[0.98]',
-    secondary: 'bg-white dark:bg-navy-700 text-navy-700 dark:text-white border border-surface-300 dark:border-navy-600 hover:bg-surface-100 dark:hover:bg-navy-600',
+    primary: 'bg-gradient-to-br from-teal-400 to-teal-600 hover:from-teal-500 hover:to-teal-700 text-white shadow-sm hover:shadow-md',
+    secondary: 'bg-white dark:bg-navy-700 text-navy-700 dark:text-white border border-surface-300 dark:border-navy-600 hover:bg-surface-100 dark:hover:bg-navy-600 hover:border-surface-400',
     ghost: 'text-navy-600 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-navy-700',
-    danger: 'bg-red-500 hover:bg-red-600 text-white',
-    accent: 'bg-accent-500 hover:bg-accent-600 text-white shadow-sm hover:shadow-md active:scale-[0.98]',
+    danger: 'bg-red-500 hover:bg-red-600 text-white shadow-sm hover:shadow-md',
+    accent: 'bg-gradient-to-br from-accent-400 to-accent-600 hover:from-accent-500 hover:to-accent-700 text-white shadow-sm hover:shadow-md',
   } as const;
   return (
     <button type={type} onClick={onClick} disabled={disabled || loading} className={`${base} ${styles[variant]} ${className}`}>
@@ -106,7 +106,7 @@ export function Badge({ children, tone = 'neutral' }: { children: ReactNode; ton
     info: 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300',
   } as const;
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${tones[tone]}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-wide ${tones[tone]}`}>
       {children}
     </span>
   );
@@ -137,8 +137,8 @@ export function Spinner({ label }: { label?: string }) {
 
 export function EmptyState({ icon, title, subtitle, action }: { icon: ReactNode; title: string; subtitle?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-surface-300 dark:border-navy-600 py-14 px-6 text-center">
-      <div className="text-surface-400 dark:text-navy-500">{icon}</div>
+    <div className="flex flex-col items-center justify-center gap-2 rounded-3xl border border-dashed border-surface-300 dark:border-navy-600 py-14 px-6 text-center bg-white/50 dark:bg-navy-800/40">
+      <div className="h-16 w-16 rounded-2xl bg-surface-100 dark:bg-navy-700 grid place-items-center text-surface-400 dark:text-navy-400 mb-1">{icon}</div>
       <h3 className="text-base font-semibold text-navy-800 dark:text-white">{title}</h3>
       {subtitle && <p className="text-sm text-surface-500 dark:text-surface-400 max-w-sm">{subtitle}</p>}
       {action && <div className="mt-3">{action}</div>}
@@ -181,11 +181,11 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
-      <div className="absolute inset-0 bg-navy-900/50 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-navy-900/55 backdrop-blur-sm animate-in fade-in duration-200" onClick={onClose} />
       <div className="relative w-full sm:max-w-lg bg-white dark:bg-navy-800 rounded-t-3xl sm:rounded-3xl shadow-pop max-h-[90vh] overflow-y-auto animate-fade-up">
-        <div className="sticky top-0 flex items-center justify-between px-5 py-4 border-b border-surface-200 dark:border-navy-700 bg-white dark:bg-navy-800 rounded-t-3xl">
+        <div className="sticky top-0 flex items-center justify-between px-5 py-4 border-b border-surface-200 dark:border-navy-700 bg-white/95 dark:bg-navy-800/95 backdrop-blur rounded-t-3xl z-10">
           <h2 className="font-display font-bold text-navy-900 dark:text-white">{title}</h2>
-          <button onClick={onClose} className="p-2 rounded-lg text-surface-500 hover:bg-surface-100 dark:hover:bg-navy-700" aria-label="Close">✕</button>
+          <button onClick={onClose} className="p-2 rounded-lg text-surface-500 hover:bg-surface-100 dark:hover:bg-navy-700 transition" aria-label="Close">✕</button>
         </div>
         <div className="p-5">{children}</div>
       </div>

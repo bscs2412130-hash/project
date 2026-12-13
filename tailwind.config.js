@@ -55,6 +55,7 @@ export default {
       boxShadow: {
         card: '0 1px 2px rgba(16,39,64,0.06), 0 4px 16px rgba(16,39,64,0.08)',
         pop: '0 8px 30px rgba(16,39,64,0.16)',
+        lift: '0 12px 40px rgba(16,39,64,0.14)',
       },
       keyframes: {
         'fade-up': {
