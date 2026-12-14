@@ -167,7 +167,10 @@ export default function Discover() {
                     ) : (
                       <div className="h-full grid place-items-center text-navy-300 dark:text-navy-500"><Ticket size={40} /></div>
                     )}
-                    <div className="absolute top-3 left-3 flex gap-1.5">
+                    <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 max-w-[80%]">
+                      {e.gender_restriction === 'female' && (
+                        <Badge tone="warning"> Females only</Badge>
+                      )}
                       <Badge tone="info">{typeLabels[e.event_type] ?? e.event_type}</Badge>
                       {!past && !soldOut && remaining <= 10 && <Badge tone="warning">{remaining} left</Badge>}
                     </div>

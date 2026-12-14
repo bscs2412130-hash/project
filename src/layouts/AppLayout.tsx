@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { Home, Ticket, Compass, LayoutDashboard, ShieldCheck, Menu, X, LogOut, QrCode, Receipt, ChevronDown, UserCircle2 } from 'lucide-react';
+import { Home, Ticket, Compass, LayoutDashboard, ShieldCheck, Menu, X, LogOut, QrCode, Receipt, ChevronDown, Bell } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 
 export default function AppLayout() {
@@ -8,8 +9,19 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [unread, setUnread] = useState(0);
+  const [showNotifs, setShowNotifs] = useState(false);
+  const [notifs, setNotifs] = useState<{ id: string; kind: string; created_at: string; payload: Record<string, unknown> }[]>([]);
 
   useEffect(() => { setMenuOpen(false); setOpen(false); }, [profile?.id]);
+
+  useEffect(() => {
+    if (!profile) return;
+    supabase.from('notifications').select('id, kind, created_at, payload').eq('user_id', profile.id).order('created_at', { ascending: false }).limit(10)
+      .then(({ data }) => setNotifs((data as typeof notifs) ?? []));
+  }, [profile?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const greeting = profile ? (new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening') : null;
 
   const role = profile?.role;
   const isStudent = role === 'student';
@@ -66,6 +78,33 @@ export default function AppLayout() {
             ))}
             {profile ? (
               <div className="flex items-center gap-2 ml-3 pl-3 border-l border-surface-200 dark:border-navy-600">
+                <div className="relative">
+                  <button
+                    onClick={async () => { setShowNotifs(!showNotifs); if (!showNotifs && notifs.length > 0) { await supabase.from('notifications').update({ payload: { ...(notifs[0].payload ?? {}), seen: true } }).eq('id', notifs[0].id); } }}
+                    className="relative p-2 rounded-xl text-navy-600 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-navy-700 transition"
+                    aria-label="Notifications"
+                  >
+                    <Bell size={18} />
+                    {unread > 0 && <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-accent-500" />}
+                  </button>
+                  {showNotifs && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setShowNotifs(false)} />
+                      <div className="absolute right-0 top-full mt-2 w-72 z-50 rounded-2xl bg-white dark:bg-navy-800 border border-surface-200 dark:border-navy-700 shadow-pop p-2 animate-fade-up max-h-80 overflow-y-auto">
+                        <p className="text-xs font-semibold text-surface-500 dark:text-surface-400 px-3 py-2">Notifications</p>
+                        {notifs.length === 0 ? (
+                          <p className="text-xs text-surface-400 px-3 py-3">Nothing yet.</p>
+                        ) : notifs.map((n) => (
+                          <div key={n.id} className="px-3 py-2 rounded-lg hover:bg-surface-100 dark:hover:bg-navy-700">
+                            <p className="text-xs font-semibold text-navy-900 dark:text-white capitalize">{n.kind.replace(/_/g, ' ')}</p>
+                            {typeof n.payload?.reason === 'string' && <p className="text-[11px] text-surface-500 dark:text-surface-400">{n.payload.reason}</p>}
+                            <p className="text-[10px] text-surface-400">{new Date(n.created_at).toLocaleString()}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
                 <div className="relative">
                   <button
                     onClick={() => setMenuOpen(!menuOpen)}
@@ -143,6 +182,12 @@ export default function AppLayout() {
       )}
 
       <main className="mx-auto max-w-6xl px-4 py-8 pb-24">
+        {profile && greeting && (
+          <div className="mb-5 animate-fade-up">
+            <p className="font-display text-lg font-bold text-navy-900 dark:text-white">{greeting}, {profile.full_name?.split(' ')[0] || profile.society_name || 'there'}! 👋</p>
+            <p className="text-xs text-surface-500 dark:text-surface-400">Glad to see you back on UniPass.</p>
+          </div>
+        )}
         <Outlet />
       </main>
 

@@ -30,6 +30,12 @@ export interface Profile {
   avatar_path?: string | null;
   student_document_path?: string | null;
   identity_document_type?: 'student_id_card' | 'cnic' | null;
+  gender?: 'male' | 'female' | null;
+  suspended_until?: string | null;
+  suspension_reason?: string | null;
+  pending_avatar_path?: string | null;
+  pending_student_document_path?: string | null;
+  pending_identity_document_type?: 'student_id_card' | 'cnic' | null;
 }
 
 export type EventType = 'university_hosted' | 'society' | 'sponsored' | 'external';
@@ -55,6 +61,7 @@ export interface EventRow {
   booking_deadline: string;
   cancellation_cutoff: string;
   entry_sop: string | null;
+  gender_restriction?: 'all' | 'female';
   universities?: { name: string };
   event_categories?: { name: string };
   profiles?: { society_name: string | null; full_name: string | null };
@@ -86,7 +93,7 @@ export interface Ticket {
   qr_token: string;
   seat_number: number | null;
   is_complimentary: boolean;
-  status: 'valid' | 'used' | 'cancelled' | 'refunded';
+  status: 'valid' | 'used' | 'cancelled' | 'refunded' | 'revoked';
 }
 
 export type PaymentMethod = 'jazzcash' | 'easypaisa' | 'card';
@@ -138,4 +145,15 @@ export interface FeedbackRow {
   overall_rating: number;
   suggestion: string | null;
   created_at: string;
+}
+
+export interface StudentReport {
+  id: string;
+  event_id: string | null;
+  student_id: string;
+  kind: 'complaint' | 'suggestion';
+  body: string;
+  created_at: string;
+  profiles?: { full_name: string | null } | null;
+  events?: { name: string } | null;
 }

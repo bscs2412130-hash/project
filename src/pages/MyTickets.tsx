@@ -60,6 +60,8 @@ export default function MyTickets() {
       const reason = data?.error;
       setErr(reason === 'cancellation_cutoff_passed'
         ? 'The cancellation cutoff for this event has passed.'
+        : reason === 'cancellation_window_closed'
+        ? 'Cancellation is closed — this event starts in less than 6 hours, so the ticket can no longer be cancelled.'
         : reason === 'not_cancellable'
         ? 'This booking can no longer be cancelled.'
         : reason === 'refund_destination_required'
@@ -136,6 +138,15 @@ export default function MyTickets() {
                       This will release {cancelling.quantity} seat{cancelling.quantity > 1 ? 's' : ''} for {(cancelling.events as unknown as EventRow)?.name}
                       {cancelling.total_amount > 0 && ` and start a refund of ${formatPKR(cancelling.total_amount)}`}. This cannot be undone.
                     </p>
+                    {cancelling.total_amount > 0 && ev && (() => {
+                      const hours = (new Date(ev.starts_at).getTime() - Date.now()) / 36e5;
+                      const note = hours < 6
+                        ? 'Cancellation is closed — under 6 hours to start. No refund is possible.'
+                        : hours < 24
+                        ? 'Under 24 hours to start — a 50% penalty applies, so about half the amount will be refunded.'
+                        : 'More than 24 hours to start — you will receive a 100% refund.';
+                      return <p className="mt-2 text-xs font-semibold text-navy-800 dark:text-surface-100">{note}</p>;
+                    })()}
                     {cancelling.total_amount > 0 && (
                       <div className="mt-3 space-y-3">
                         <p className="text-sm font-semibold text-navy-800 dark:text-white">Where should we send your refund?</p>

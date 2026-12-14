@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
-import { CalendarDays, MapPin, Building2, Users, Ticket as TicketIcon, Clock3, ArrowLeft, Minus, Plus, ShieldCheck } from 'lucide-react';
+import { CalendarDays, MapPin, Building2, Users, Ticket as TicketIcon, Clock3, ArrowLeft, Minus, Plus, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { Card, Badge, Button, Spinner, Alert, Modal, formatPKR, formatDateTime } from '@/components/ui';
 import type { EventRow } from '@/lib/types';
 
@@ -58,7 +58,13 @@ export default function EventDetail() {
     const { data, error } = await supabase.rpc('create_booking', { p_event_id: event!.id, p_quantity: qty });
     setBusy(false);
     if (error || !data || data.error) {
-      setErr(data?.error === 'sold_out' ? 'Not enough seats remaining.' : data?.error === 'booking_deadline_passed' ? 'Booking deadline has passed.' : 'Could not start the booking. Try again.');
+      const reason = data?.error;
+      setErr(reason === 'sold_out' ? 'Not enough seats remaining.'
+        : reason === 'booking_deadline_passed' ? 'Booking deadline has passed.'
+        : reason === 'gender_restricted' ? 'This event is for female students only.'
+        : reason === 'account_suspended' ? 'Your account is suspended. Contact your university office.'
+        : reason === 'account_not_approved' ? 'Your account is not approved yet — check your verification status.'
+        : 'Could not start the booking. Try again.');
       return;
     }
     if (data.confirmed) {
@@ -95,6 +101,12 @@ export default function EventDetail() {
             <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">
               Organized by {event.profiles?.society_name || event.profiles?.full_name || 'Campus organizer'} · {event.universities?.name}
             </p>
+            {event.gender_restriction === 'female' && (
+              <div className="mt-3 inline-flex items-center gap-2 rounded-xl bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 px-3 py-1.5">
+                <AlertTriangle size={14} className="text-amber-600" />
+                <span className="text-xs font-bold text-amber-700 dark:text-amber-300">Females only — this event is restricted to female students.</span>
+              </div>
+            )}
           </div>
 
           <Card className="p-5">
@@ -155,7 +167,7 @@ export default function EventDetail() {
 
       {bookingOpen && bookingId && (
         <Modal open onClose={() => setBookingOpen(false)} title="Complete your booking">
-          <Checkout bookingId={bookingId} eventId={event.id} quantity={qty} amount={event.ticket_price * qty} />
+          <Checkout bookingId={bookingId} eventId={event.id} quantity={qty} amount={event.ticket_price * qty} sop={event.entry_sop} eventName={event.name} />
         </Modal>
       )}
 
@@ -175,7 +187,7 @@ export default function EventDetail() {
   );
 }
 
-function Checkout({ bookingId, eventId, quantity, amount }: { bookingId: string; eventId: string; quantity: number; amount: number }) {
+function Checkout({ bookingId, eventId, quantity, amount, sop, eventName }: { bookingId: string; eventId: string; quantity: number; amount: number; sop: string | null; eventName: string }) {
   const navigate = useNavigate();
   const [method, setMethod] = useState<'jazzcash' | 'easypaisa' | 'card'>('jazzcash');
   const [mobile, setMobile] = useState('');
@@ -268,6 +280,19 @@ function Checkout({ bookingId, eventId, quantity, amount }: { bookingId: string;
         <span className="text-surface-500 dark:text-surface-400">{quantity} × ticket</span>
         <span className="font-bold text-navy-900 dark:text-white">{formatPKR(amount)}</span>
       </div>
+
+      {amount > 0 && (
+        <div className="mb-4 rounded-xl border border-surface-200 dark:border-navy-600 p-3 text-[11px] text-surface-500 dark:text-surface-400 leading-relaxed">
+          <span className="font-semibold text-navy-800 dark:text-surface-100">Refund eligibility:</span> cancel 24+ hours before start → 100% refund; within 24 hours → 50% penalty deducted; within 6 hours of start → cancellation closed, no refund.
+        </div>
+      )}
+      {sop && (
+        <div className="mb-4 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-900/20 p-3">
+          <p className="text-xs font-semibold text-teal-700 dark:text-teal-300 flex items-center gap-1.5 mb-1"><ShieldCheck size={13} /> Entry SOP — {eventName}</p>
+          <p className="text-[11px] text-teal-800 dark:text-teal-200 whitespace-pre-line leading-relaxed">{sop}</p>
+          <p className="text-[11px] text-teal-700 dark:text-teal-300 mt-1.5">By paying you agree to follow this SOP. Violations can lead to your ticket being revoked without refund.</p>
+        </div>
+      )}
 
       {stage === 'details' && (
         <>

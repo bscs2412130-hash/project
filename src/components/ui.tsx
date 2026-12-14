@@ -68,7 +68,7 @@ export function Input({
 }
 
 export function Select({
-  label, value, onChange, options, required, disabled,
+  label, value, onChange, options, required, disabled, hint,
 }: {
   label: string;
   value: string;
@@ -76,6 +76,7 @@ export function Select({
   options: { value: string; label: string }[];
   required?: boolean;
   disabled?: boolean;
+  hint?: string;
 }) {
   return (
     <label className="block">
@@ -93,6 +94,7 @@ export function Select({
           <option key={o.value} value={o.value}>{o.label}</option>
         ))}
       </select>
+      {hint && <span className="text-[11px] text-surface-400 mt-1 block">{hint}</span>}
     </label>
   );
 }

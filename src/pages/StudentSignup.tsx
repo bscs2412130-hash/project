@@ -27,6 +27,7 @@ export default function StudentSignup() {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [cardFile, setCardFile] = useState<File | null>(null);
   const [documentType, setDocumentType] = useState<'student_id_card' | 'cnic'>('student_id_card');
+  const [gender, setGender] = useState<'male' | 'female' | ''>('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const photoRef = useRef<HTMLInputElement>(null);
@@ -95,6 +96,7 @@ export default function StudentSignup() {
     }
     if (password.length < 8) { setErr('Password must be at least 8 characters.'); return; }
     if (!photoFile || !cardFile) { setErr('Both a profile photo and your student ID document are required.'); return; }
+    if (!gender) { setErr('Select your gender — it is verified from your documents and used for females-only events.'); return; }
 
     setBusy(true);
     try {
@@ -120,6 +122,7 @@ export default function StudentSignup() {
         p_avatar_path: avatarPath,
         p_student_document_path: cardPath,
         p_identity_document_type: documentType,
+        p_gender: gender,
       });
       if (submissionError || submission?.error) throw new Error('We could not submit your documents. Please try again.');
 
@@ -151,6 +154,18 @@ export default function StudentSignup() {
               onChange={setUniversityId}
               required
               options={[{ value: '', label: 'Select your university' }, ...universities.map((u) => ({ value: u.id, label: u.name }))]}
+            />
+            <Select
+              label="Gender"
+              value={gender}
+              onChange={(v) => { setGender(v as 'male' | 'female' | ''); setErr(null); }}
+              required
+              options={[
+                { value: '', label: 'Select gender' },
+                { value: 'female', label: 'Female' },
+                { value: 'male', label: 'Male' },
+              ]}
+              hint="Shown at gate scanning; verified by the admin from your documents."
             />
             <Input
               label="University email"
