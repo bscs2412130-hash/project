@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { BrowserMultiFormatReader } from '@zxing/library';
 import { QrCode, WifiOff, CloudUpload, CheckCircle2, XCircle, ShieldAlert } from 'lucide-react';
-import { Card, Badge, Button, Select, Alert } from '@/components/ui';
+import { Card, Badge, Button, Select, Alert, Input } from '@/components/ui';
 import type { EventRow } from '@/lib/types';
 
 type ScanResult = {
@@ -14,6 +14,10 @@ type ScanResult = {
   student_name?: string;
   student_photo?: string;
   student_code?: string;
+  student_gender?: string;
+  university?: string;
+  event_starts_at?: string;
+  student_photo_path?: string | null;
   offline?: boolean;
 };
 
@@ -30,6 +34,8 @@ export default function GateScanner() {
   const [result, setResult] = useState<ScanResult | null>(null);
   const [scanning, setScanning] = useState(false);
   const [manualToken, setManualToken] = useState('');
+  const [gateLabel, setGateLabel] = useState('');
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const codeReader = useRef<BrowserMultiFormatReader | null>(null);
   const lastToken = useRef('');
@@ -100,6 +106,17 @@ export default function GateScanner() {
     writeQueue(remaining);
   }
 
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      if (result?.student_photo_path) {
+        const { data } = await supabase.storage.from('student-docs').createSignedUrl(result.student_photo_path, 300);
+        if (active) setPhotoUrl(data?.signedUrl ?? null);
+      } else if (active) setPhotoUrl(null);
+    })();
+    return () => { active = false; };
+  }, [result?.student_photo_path]);
+
   async function handleToken(rawToken: string) {
     if (busy.current) return;
     const token = rawToken.replace('unipass://ticket/', '').trim();
@@ -129,7 +146,7 @@ export default function GateScanner() {
         return;
       }
 
-      const { data, error } = await supabase.rpc('scan_ticket', { p_event_id: eventId, p_qr_token: token, p_scanned_by: (await supabase.auth.getUser()).data.user?.id });
+      const { data, error } = await supabase.rpc('scan_ticket', { p_event_id: eventId, p_qr_token: token, p_scanned_by: (await supabase.auth.getUser()).data.user?.id, p_gate_label: gateLabel.trim() || null });
       if (error) { setErr(error.message); busy.current = false; return; }
       setResult({ ...data, offline: false });
     } finally {
@@ -161,6 +178,8 @@ export default function GateScanner() {
     wrong_event: 'Rejected — ticket belongs to a different event.',
     booking_cancelled: 'Rejected — the booking was cancelled.',
     invalid_payload: 'Invalid QR payload.',
+    checkin_not_open: 'Too early — check-in opens 30 minutes before the event starts.',
+    ticket_revoked: 'Rejected — this ticket was revoked by the organizer.',
   };
 
   return (
@@ -214,6 +233,8 @@ export default function GateScanner() {
           )}
         </div>
 
+        <Input label="Gate label" value={gateLabel} onChange={setGateLabel} placeholder="e.g. Gate 3" hint="Recorded with every scan so the organizer knows who scanned where." />
+
         <label className="block">
           <span className="text-sm font-medium text-navy-800 dark:text-surface-100 block mb-1.5">Manual entry (backup)</span>
           <div className="flex gap-2">
@@ -245,20 +266,27 @@ export default function GateScanner() {
               </div>
               {!result.ok && <p className="text-sm text-red-600 dark:text-red-300 mt-1 flex items-center gap-1.5"><ShieldAlert size={14} />{reasonText[result.reason ?? ''] ?? 'Ticket could not be verified.'}</p>}
 
-              {(result.student_name || result.student_photo) && (
+              {(result.student_name || result.student_photo || photoUrl) && (
                 <div className="mt-4 flex items-center gap-4 rounded-xl bg-surface-100 dark:bg-navy-700 p-3">
-                  {result.student_photo ? (
-                    <img src={result.student_photo} alt="Attendee" className="h-16 w-16 rounded-xl object-cover" />
+                  {result.student_photo || photoUrl ? (
+                    <img src={result.student_photo || photoUrl || ''} alt="Attendee" className="h-16 w-16 rounded-xl object-cover" />
                   ) : (
                     <div className="h-16 w-16 rounded-xl bg-surface-300 dark:bg-navy-600 grid place-items-center text-xs text-surface-500">No photo</div>
                   )}
                   <div className="text-sm">
                     <p className="font-bold text-navy-900 dark:text-white">{result.student_name ?? 'Unknown'}</p>
                     <p className="text-surface-500 dark:text-surface-400">ID: {result.student_code ?? '—'}{result.ticket_code ? ` · ${result.ticket_code}` : ''}{result.seat ? ` · Seat ${result.seat}` : ''}</p>
-                    {result.is_complimentary && <Badge tone="info" >complimentary</Badge>}
-                    <p className="text-[11px] text-surface-400 mt-1">Scanned {new Date().toLocaleTimeString()} — compare photo with attendee.</p>
+                    <div className="flex flex-wrap gap-1.5 mt-1">
+                      {result.student_gender && <Badge tone={result.student_gender === 'female' ? 'warning' : 'info'}>{result.student_gender === 'female' ? 'Female' : 'Male'}</Badge>}
+                      {result.university && <Badge tone="neutral">{result.university}</Badge>}
+                      {result.is_complimentary && <Badge tone="info">complimentary</Badge>}
+                    </div>
+                    {gateLabel.trim() && <p className="text-[11px] text-surface-400 mt-1">Scanned at {gateLabel.trim()} · {new Date().toLocaleTimeString()} — compare photo with attendee.</p>}
                   </div>
                 </div>
+              )}
+              {!result.ok && result.reason === 'checkin_not_open' && result.event_starts_at && (
+                <p className="text-xs text-surface-500 dark:text-surface-400 mt-2">Event starts at {new Date(result.event_starts_at).toLocaleTimeString()}.</p>
               )}
             </div>
           </div>

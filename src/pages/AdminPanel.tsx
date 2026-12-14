@@ -2,20 +2,24 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
-import { ShieldCheck, Building2, UserCheck, UserX, Plus, Eye, FileText, Camera } from 'lucide-react';
-import { Card, Badge, Button, Spinner, EmptyState, Modal, Input, PageHeader, Alert } from '@/components/ui';
-import type { Profile, University } from '@/lib/types';
+import { ShieldCheck, Building2, UserCheck, UserX, Plus, Eye, FileText, Camera, Search, MessageSquare, Ban, Trash2, AlertTriangle } from 'lucide-react';
+import { Card, Badge, Button, Spinner, EmptyState, Modal, Input, PageHeader, Alert, formatDateTime } from '@/components/ui';
+import type { Profile, University, StudentReport } from '@/lib/types';
 type ProfileRow = Profile & { universities?: { name: string } | null };
 
 export default function AdminPanel() {
   const { profile: me } = useAuth();
-  const [tab, setTab] = useState<'approvals' | 'universities'>('approvals');
+  const [tab, setTab] = useState<'approvals' | 'reports' | 'universities'>('approvals');
+  const [search, setSearch] = useState('');
   const [organizers, setOrganizers] = useState<Profile[]>([]);
   const [students, setStudents] = useState<Profile[]>([]);
   const [universities, setUniversities] = useState<University[]>([]);
   const [loading, setLoading] = useState(true);
   const [showUni, setShowUni] = useState(false);
   const [reviewing, setReviewing] = useState<Profile | null>(null);
+  const [suspending, setSuspending] = useState<Profile | null>(null);
+  const [deleting, setDeleting] = useState<Profile | null>(null);
+  const [reports, setReports] = useState<StudentReport[]>([]);
   const [err, setErr] = useState<string | null>(null);
 
   async function load() {
@@ -27,6 +31,8 @@ export default function AdminPanel() {
     setOrganizers(list.filter((p) => p.role === 'organizer'));
     setStudents(list.filter((p) => p.role === 'student'));
     setUniversities((unis.data as University[]) ?? []);
+    const reps = await supabase.from('student_reports').select('*, profiles(full_name), events(name)').order('created_at', { ascending: false }).limit(100);
+    setReports((reps.data as unknown as StudentReport[]) ?? []);
     setLoading(false);
   }
 
@@ -87,6 +93,9 @@ export default function AdminPanel() {
         <button onClick={() => setTab('approvals')} className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${tab === 'approvals' ? 'bg-teal-500 text-white' : 'bg-white dark:bg-navy-700 text-navy-700 dark:text-white border border-surface-300 dark:border-navy-600'}`}>
           Approvals {pendingOrganizers.length > 0 && <span className="ml-1.5 rounded-full bg-accent-500 text-white text-[11px] px-1.5 py-0.5">{pendingOrganizers.length}</span>}
         </button>
+        <button onClick={() => setTab('reports')} className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${tab === 'reports' ? 'bg-teal-500 text-white' : 'bg-white dark:bg-navy-700 text-navy-700 dark:text-white border border-surface-300 dark:border-navy-600'}`}>
+          Reports
+        </button>
         <button onClick={() => setTab('universities')} className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${tab === 'universities' ? 'bg-teal-500 text-white' : 'bg-white dark:bg-navy-700 text-navy-700 dark:text-white border border-surface-300 dark:border-navy-600'}`}>
           Universities
         </button>
@@ -119,7 +128,18 @@ export default function AdminPanel() {
           </Card>
 
           <Card className="p-5">
-            <h3 className="font-semibold text-navy-900 dark:text-white mb-3 flex items-center gap-2"><UserX size={17} className="text-teal-500" />Student verifications</h3>
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+              <h3 className="font-semibold text-navy-900 dark:text-white flex items-center gap-2"><UserX size={17} className="text-teal-500" />Student verifications</h3>
+              <div className="relative w-full sm:w-64">
+                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-surface-400" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search name, student ID, email…"
+                  className="w-full rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-700 pl-9 pr-3 py-2 text-sm text-navy-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-400"
+                />
+              </div>
+            </div>
             {students.length === 0 ? (
               <p className="text-sm text-surface-500 dark:text-surface-400">No student accounts yet.</p>
             ) : (
@@ -127,21 +147,32 @@ export default function AdminPanel() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-xs text-surface-500 dark:text-surface-400 border-b border-surface-200 dark:border-navy-600">
-                      <th className="pb-2 pr-4">Name</th><th className="pb-2 pr-4">Student ID</th><th className="pb-2 pr-4">University</th><th className="pb-2 pr-4">Status</th><th className="pb-2">Actions</th>
+                      <th className="pb-2 pr-4">Name</th><th className="pb-2 pr-4">Student ID</th><th className="pb-2 pr-4">University</th><th className="pb-2 pr-4">Gender</th><th className="pb-2 pr-4">Status</th><th className="pb-2">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {students.map((s) => (
+                    {students.filter((s) => {
+                      const q = search.trim().toLowerCase();
+                      if (!q) return true;
+                      return [s.full_name, s.student_id, (s as ProfileRow).universities?.name].some((v) => (v ?? '').toLowerCase().includes(q));
+                    }).map((s) => (
                       <tr key={s.id} className="border-b border-surface-100 dark:border-navy-700 last:border-0">
                         <td className="py-2.5 pr-4 font-medium">{s.full_name}</td>
                         <td className="py-2.5 pr-4 font-mono text-xs">{s.student_id}</td>
                         <td className="py-2.5 pr-4">{(s as ProfileRow).universities?.name ?? '—'}</td>
+                        <td className="py-2.5 pr-4">{s.gender ? <Badge tone={s.gender === 'female' ? 'warning' : 'info'}>{s.gender === 'female' ? 'Female' : 'Male'}</Badge> : '—'}</td>
                         <td className="py-2.5 pr-4">
                           <Badge tone={s.status === 'active' ? 'success' : s.status === 'pending' ? 'warning' : 'error'}>{s.status}</Badge>
                         </td>
                         <td className="py-2.5">
                           <div className="flex gap-1.5">
                             <Button variant="secondary" className="!py-1.5 !px-2.5 text-xs" onClick={() => setReviewing(s)}><Eye size={13} /> Review</Button>
+                            {s.status === 'active' && (
+                              <>
+                                <Button variant="secondary" className="!py-1.5 !px-2.5 text-xs text-amber-600" onClick={() => setSuspending(s)}><Ban size={13} /> Suspend</Button>
+                                <Button variant="danger" className="!py-1.5 !px-2.5 text-xs" onClick={() => setDeleting(s)}><Trash2 size={13} /> Delete</Button>
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -192,6 +223,54 @@ export default function AdminPanel() {
           onClose={() => setReviewing(null)}
           onDecision={setStudentStatus}
         />
+      )}
+
+      {suspending && (
+        <SuspendModal
+          student={suspending}
+          onClose={() => setSuspending(null)}
+          onDone={async () => { setSuspending(null); await load(); }}
+        />
+      )}
+
+      {deleting && (
+        <Modal open onClose={() => setDeleting(null)} title="Delete student account">
+          <div className="space-y-4">
+            <Alert kind="warning">
+              <span className="font-semibold">This cannot be undone.</span> All of {deleting.full_name}&apos;s bookings will be cancelled with full refunds, and their account will be permanently removed.
+            </Alert>
+            <div className="flex gap-2">
+              <Button variant="secondary" className="flex-1" onClick={() => setDeleting(null)}>Keep account</Button>
+              <Button variant="danger" className="flex-1" onClick={async () => {
+                setErr(null);
+                const { error } = await supabase.rpc('admin_delete_student', { p_profile_id: deleting.id });
+                if (error) { setErr('Could not delete the account. Try again.'); return; }
+                setDeleting(null); await load();
+              }}><Trash2 size={15} /> Delete permanently</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {tab === 'reports' && (
+        <Card className="p-5">
+          <h3 className="font-semibold text-navy-900 dark:text-white mb-3 flex items-center gap-2"><MessageSquare size={17} className="text-teal-500" />Student reports</h3>
+          {reports.length === 0 ? (
+            <p className="text-sm text-surface-500 dark:text-surface-400">No reports yet.</p>
+          ) : (
+            <ul className="space-y-3">
+              {reports.map((r) => (
+                <li key={r.id} className="rounded-xl bg-surface-100 dark:bg-navy-700 px-4 py-3">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Badge tone={r.kind === 'complaint' ? 'error' : 'info'}>{r.kind}</Badge>
+                    <p className="text-xs text-surface-500 dark:text-surface-400">{r.profiles?.full_name ?? 'Student'} · {r.events?.name ?? 'Event'} · {formatDateTime(r.created_at)}</p>
+                  </div>
+                  <p className="text-sm text-navy-900 dark:text-white mt-1.5">{r.body}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
       )}
 
       {showUni && <AddUniversity open onClose={() => setShowUni(false)} onSaved={async () => { setShowUni(false); await load(); }} />}
@@ -251,6 +330,12 @@ function StudentReviewModal({ student, onClose, onDecision }: {
             )}
           </p>
           <Badge tone={student.status === 'active' ? 'success' : student.status === 'pending' ? 'warning' : 'error'}>{student.status}</Badge>
+          {student.gender && <Badge tone={student.gender === 'female' ? 'warning' : 'info'}>{student.gender === 'female' ? 'Female' : 'Male'}</Badge>}
+          {student.pending_avatar_path && <Badge tone="warning">New photo awaiting approval</Badge>}
+          {student.pending_student_document_path && <Badge tone="warning">New document awaiting approval</Badge>}
+          {student.suspended_until && (
+            <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> Suspended until {formatDateTime(student.suspended_until)}{student.suspension_reason ? ` — ${student.suspension_reason}` : ''}</p>
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-3">
@@ -297,6 +382,39 @@ function StudentReviewModal({ student, onClose, onDecision }: {
         <div className="flex gap-2">
           <Button variant="secondary" className="flex-1" onClick={() => decide('rejected')} disabled={busy}>Reject with reason</Button>
           <Button className="flex-1" onClick={() => decide('active')} disabled={busy}>Approve</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function SuspendModal({ student, onClose, onDone }: { student: Profile; onClose: () => void; onDone: () => void }) {
+  const [hours, setHours] = useState('24');
+  const [reason, setReason] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function suspend() {
+    setErr(null);
+    const h = parseInt(hours, 10);
+    if (!Number.isFinite(h) || h < 1) { setErr('Enter a duration of at least 1 hour.'); return; }
+    if (!reason.trim()) { setErr('A reason is required — the student is notified of it.'); return; }
+    setBusy(true);
+    const { error } = await supabase.rpc('suspend_student', { p_profile_id: student.id, p_hours: h, p_reason: reason.trim() });
+    setBusy(false);
+    if (error) { setErr('Could not suspend the account. Try again.'); return; }
+    onDone();
+  }
+
+  return (
+    <Modal open onClose={onClose} title={`Suspend ${student.full_name ?? 'student'}`}>
+      <div className="space-y-4">
+        <Input label="Duration (hours)" value={hours} onChange={setHours} required placeholder="e.g. 24" hint="The student cannot book tickets until it expires." />
+        <Input label="Reason" value={reason} onChange={setReason} required placeholder="e.g. SOP violation at gate" hint="Shown to the student on their verification screen." />
+        {err && <Alert kind="error">{err}</Alert>}
+        <div className="flex gap-2">
+          <Button variant="secondary" className="flex-1" onClick={onClose}>Cancel</Button>
+          <Button variant="danger" className="flex-1" loading={busy} disabled={busy} onClick={suspend}><Ban size={15} /> Suspend</Button>
         </div>
       </div>
     </Modal>
