@@ -35,10 +35,11 @@
 - Tech: Vite + React, JSX, React hooks; no extra UI/icon/theme packages unless necessary (per `.bolt/prompt`).
 - `tickets.booking_id` nullable to support complimentary tickets (`issue_complimentary` function).
 - Refund destinations: only last 4 digits of account/number stored; card details validated at payment time only, never stored.
-- Gender verification enforced at signup and at the gate for females-only events. Organizer event form now includes a "Gender restriction" dropdown (Open to everyone / Females only) — previously missing, which is why no females-only events could be created.
+- Gender verification enforced at signup and at the gate for females-only events; organizer event form includes a "Gender restriction" dropdown.
 - Cancellation penalty tiers (6h/24h windows) applied to refunds; organizer "revoke" is for SOP violations (e.g. borrowed ID), issues no refund, student notified with reason, ticket invalid at gate.
-- **Student rejection with grace period (new):** rejecting an already-approved student who holds tickets gives 48 hours to re-upload correct documents, capped at 72 hours before their earliest upcoming event. Tickets stay valid during the window; if the deadline passes without re-upload, tickets are auto-cancelled with full refund. Students with no upcoming events are rejected immediately. Enforced via DB logic (including `scan_ticket` gate checks).
+- **Student rejection with grace period:** rejecting an already-approved student who holds tickets gives 48 hours to re-upload correct documents, capped at 72 hours before their earliest upcoming event. Tickets stay valid during the window; on expiry, tickets are auto-cancelled with full refund. Students with no upcoming events are rejected immediately. Enforced via DB logic (including `scan_ticket` gate checks).
 - Students can re-apply and update photo/ID, requiring admin re-approval.
+- **Grace-period expiry automation (done):** pg_cron enabled; a cron-safe sweep function (no admin sign-in required) runs every 5 minutes, cancels expired-window tickets with full refund and sends an explanatory notification. The original admin-triggered path still works alongside it.
 - Scan log records gate label, scanner identity, and timestamp.
 - Demo accounts exist (credentials intentionally omitted here): `admin@unipass.pk`, `media.society@szabist.pk`, `ayesha@szabist.pk`. Payments sandbox-only; OTP/demo codes omitted from memory.
 - Notification log table + deduplication exist, ready for an edge function; real email/WhatsApp delivery not wired.
@@ -47,8 +48,8 @@
 
 ## Open questions & assumptions
 
-- Grace-period expiry currently triggers when an admin opens the panel; user may want a scheduled job/cron so cancellation happens exactly on time — offered, awaiting confirmation.
-- Manual walkthrough pending in preview: females-only booking as male test account, organizer ticket revocation, full rejection-grace-period flow.
+- Resolved: grace-period expiry now automated via pg_cron (every 5 minutes); no admin click needed.
+- Manual walkthrough pending in preview: females-only booking as male test account, organizer ticket revocation, full rejection-grace-period flow (including automated expiry).
 - Production payment provider keys? Refund channel for real payouts — does the provider support automated payouts to JazzCash/Easypaisa/bank?
 - Email/WhatsApp delivery: which edge function/provider will plug into the notification log?
 - Additional universities/email domains beyond SZABIST, IBA, IoBM?
