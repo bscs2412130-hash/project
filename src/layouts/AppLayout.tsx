@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Home, Ticket, Compass, LayoutDashboard, ShieldCheck, Menu, X, LogOut, QrCode, Receipt, ChevronDown, Bell } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 export default function AppLayout() {
   const { profile, signOut } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [open, setOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [unread, setUnread] = useState(0);
@@ -181,7 +182,7 @@ export default function AppLayout() {
         </div>
       )}
 
-      <main className="mx-auto max-w-6xl px-4 py-8 pb-24">
+      <main className="mx-auto max-w-6xl px-4 py-8 pb-24 animate-page-enter" key={location.pathname}>
         {profile && greeting && (
           <div className="mb-5 animate-fade-up">
             <p className="font-display text-lg font-bold text-navy-900 dark:text-white">{greeting}, {profile.full_name?.split(' ')[0] || profile.society_name || 'there'}! 👋</p>

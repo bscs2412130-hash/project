@@ -69,36 +69,43 @@ export default function Discover() {
 
   return (
     <div>
-      {/* hero */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-navy-700 via-navy-600 to-teal-700 text-white mb-6 shadow-pop">
+      {/* hero with embedded search */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-navy-800 via-navy-600 to-teal-700 text-white mb-6 shadow-pop">
         <div className="absolute inset-0 opacity-30 bg-[radial-gradient(circle_at_25%_15%,#0E8A8A_0%,transparent_50%),radial-gradient(circle_at_85%_85%,#f95a16_0%,transparent_45%)]" />
-        <div className="absolute -right-10 -top-10 h-48 w-48 rounded-full bg-teal-400/10 blur-2xl" />
+        <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-teal-400/10 blur-3xl" />
+        <div className="absolute -left-10 bottom-0 h-40 w-40 rounded-full bg-accent-400/10 blur-2xl" />
         <div className="relative px-6 py-10 sm:px-10 sm:py-14">
-          <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-teal-100 font-semibold text-xs mb-3">
+          <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-teal-100 font-semibold text-xs mb-3 backdrop-blur-sm">
             <Compass size={13} /> Pakistan's campus event passport
           </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold leading-tight">Discover events across your universities</h1>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold leading-tight max-w-xl">Discover events across your universities</h1>
           <p className="text-surface-200 text-sm sm:text-base mt-3 max-w-lg">Find something happening on campus, reserve your spot, and show your QR ticket at the gate.</p>
+          <div className="relative mt-6 max-w-md">
+            <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-surface-400" />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search events, venues…"
+              className="w-full rounded-2xl bg-white/95 dark:bg-navy-800/90 backdrop-blur border border-white/20 pl-11 pr-4 py-3 text-sm text-navy-900 dark:text-white placeholder:text-surface-400 shadow-lg focus:outline-none focus:ring-2 focus:ring-teal-300 transition"
+            />
+          </div>
         </div>
       </div>
 
-      {/* search + filters */}
-      <div className="flex gap-2 mb-4">
-        <div className="relative flex-1">
-          <Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-surface-400" />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search events, venues…"
-            className="w-full rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-700 pl-10 pr-4 py-2.5 text-sm text-navy-900 dark:text-white placeholder:text-surface-400 focus:outline-none focus:ring-2 focus:ring-teal-400"
-          />
-        </div>
+      {/* filters row */}
+      <div className="flex items-center justify-between gap-2 mb-4">
         <button
           onClick={() => setShowFilters(!showFilters)}
-          className={`shrink-0 inline-flex items-center gap-2 rounded-xl px-4 text-sm font-semibold border transition ${showFilters ? 'bg-teal-500 text-white border-teal-500' : 'bg-white dark:bg-navy-700 text-navy-700 dark:text-white border-surface-300 dark:border-navy-600'}`}
+          className={`shrink-0 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold border transition ${showFilters ? 'bg-teal-500 text-white border-teal-500 shadow-sm' : 'bg-white dark:bg-navy-700 text-navy-700 dark:text-white border-surface-300 dark:border-navy-600 hover:border-surface-400'}`}
         >
-          <Filter size={16} /> Filters
+          <Filter size={16} /> Filters {showFilters ? '▲' : '▼'}
         </button>
+        <select value={sort} onChange={(e) => setSort(e.target.value)} className="rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-700 px-3 py-2.5 text-sm dark:text-white">
+          <option value="soonest">Soonest first</option>
+          <option value="price_low">Price: low to high</option>
+          <option value="price_high">Price: high to low</option>
+          <option value="name">Name A–Z</option>
+        </select>
       </div>
 
       {showFilters && (
@@ -136,14 +143,8 @@ export default function Discover() {
         </Card>
       )}
 
-      <div className="flex items-center justify-between mb-3">
-        <p className="text-sm text-surface-500 dark:text-surface-400">{filtered.length} event{filtered.length !== 1 ? 's' : ''}</p>
-        <select value={sort} onChange={(e) => setSort(e.target.value)} className="rounded-lg border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-700 px-2.5 py-1.5 text-xs dark:text-white">
-          <option value="soonest">Soonest first</option>
-          <option value="price_low">Price: low to high</option>
-          <option value="price_high">Price: high to low</option>
-          <option value="name">Name A–Z</option>
-        </select>
+      <div className="flex items-center mb-3">
+        <p className="text-sm text-surface-500 dark:text-surface-400">{filtered.length} event{filtered.length !== 1 ? 's' : ''} found</p>
       </div>
 
       {filtered.length === 0 ? (
@@ -160,35 +161,45 @@ export default function Discover() {
             const past = new Date(e.starts_at) < new Date();
             return (
               <Link key={e.id} to={`/events/${e.id}`} className="group">
-                <Card className="overflow-hidden h-full transition-all duration-200 group-hover:shadow-pop group-hover:-translate-y-0.5">
-                  <div className="relative h-40 bg-navy-100 dark:bg-navy-700">
+                <Card className="card-shine overflow-hidden h-full transition-all duration-300 group-hover:shadow-pop group-hover:-translate-y-1">
+                  <div className="relative h-44 bg-gradient-to-br from-navy-600 to-teal-700">
                     {e.cover_url ? (
-                      <img src={e.cover_url} alt={e.name} className="h-full w-full object-cover" loading="lazy" />
+                      <img src={e.cover_url} alt={e.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
                     ) : (
-                      <div className="h-full grid place-items-center text-navy-300 dark:text-navy-500"><Ticket size={40} /></div>
+                      <div className="h-full grid place-items-center text-white/30"><Ticket size={44} /></div>
                     )}
-                    <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 max-w-[80%]">
+                    <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-navy-900/60 to-transparent" />
+                    {/* date chip */}
+                    <div className="absolute top-3 right-3 rounded-xl bg-white/95 dark:bg-navy-900/90 backdrop-blur px-2.5 py-1.5 text-center shadow-md">
+                      <p className="text-[10px] font-bold uppercase tracking-wide text-accent-500 leading-none">{new Date(e.starts_at).toLocaleDateString('en-PK', { month: 'short' })}</p>
+                      <p className="text-sm font-extrabold text-navy-900 dark:text-white leading-tight">{new Date(e.starts_at).getDate()}</p>
+                    </div>
+                    <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 max-w-[60%]">
                       {e.gender_restriction === 'female' && (
                         <Badge tone="warning"> Females only</Badge>
                       )}
-                      <Badge tone="info">{typeLabels[e.event_type] ?? e.event_type}</Badge>
                       {!past && !soldOut && remaining <= 10 && <Badge tone="warning">{remaining} left</Badge>}
                     </div>
-                    <div className="absolute bottom-3 right-3">
+                    <div className="absolute bottom-3 left-3">
                       <span className="rounded-full bg-white/95 dark:bg-navy-900/90 px-3 py-1 text-xs font-bold text-navy-900 dark:text-white shadow-sm">
                         {e.ticket_price > 0 ? formatPKR(e.ticket_price) : 'Free'}
                       </span>
                     </div>
+                    {soldOut && (
+                      <div className="absolute inset-0 grid place-items-center bg-navy-900/50 backdrop-blur-[2px]">
+                        <span className="rounded-full bg-red-500 px-4 py-1.5 text-xs font-bold text-white shadow-lg">Sold out</span>
+                      </div>
+                    )}
                   </div>
                   <div className="p-4">
                     <h3 className="font-display font-bold text-navy-900 dark:text-white leading-snug line-clamp-2 group-hover:text-teal-600 dark:group-hover:text-teal-300 transition-colors">{e.name}</h3>
                     <div className="mt-2 space-y-1 text-xs text-surface-500 dark:text-surface-400">
-                      <p className="flex items-center gap-1.5"><CalendarDays size={13} className="shrink-0" />{formatDateTime(e.starts_at)}</p>
-                      <p className="flex items-center gap-1.5"><MapPin size={13} className="shrink-0" />{e.venue} · {e.universities?.name}</p>
+                      <p className="flex items-center gap-1.5"><CalendarDays size={13} className="shrink-0 text-teal-500" />{formatDateTime(e.starts_at)}</p>
+                      <p className="flex items-center gap-1.5 truncate"><MapPin size={13} className="shrink-0 text-teal-500" />{e.venue} · {e.universities?.name}</p>
                     </div>
                     <div className="mt-3 flex items-center justify-between">
-                      <span className="text-xs font-medium text-surface-500 dark:text-surface-400">{e.universities?.name}</span>
-                      {soldOut ? <Badge tone="error">Sold out</Badge> : past ? <Badge>Scheduled</Badge> : <Badge tone="success">Book now</Badge>}
+                      <Badge tone="info" >{typeLabels[e.event_type] ?? e.event_type}</Badge>
+                      <span className="text-xs font-semibold text-teal-600 dark:text-teal-400 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">View details →</span>
                     </div>
                   </div>
                 </Card>
