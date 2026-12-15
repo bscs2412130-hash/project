@@ -4,10 +4,10 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import {
   LayoutDashboard, Ticket, Users, Banknote, Clock, PlusCircle, Pencil, QrCode, Download,
-  Gift, BarChart3, MessageSquare, CalendarDays,
+  Gift, BarChart3, MessageSquare, CalendarDays, Search, Ban, ShieldOff, ScanLine,
 } from 'lucide-react';
 import { Card, Badge, Button, Spinner, EmptyState, Modal, Input, Select, StatCard, PageHeader, Alert, formatPKR, formatDateTime } from '@/components/ui';
-import type { EventRow, Category, Booking, ComplimentaryTicket, FeedbackRow, Ticket as TicketT } from '@/lib/types';
+import type { EventRow, Category, Booking, ComplimentaryTicket, FeedbackRow, StudentReport, Ticket as TicketT } from '@/lib/types';
 
 export default function OrganizerDashboard() {
   const { profile } = useAuth();
@@ -22,6 +22,12 @@ export default function OrganizerDashboard() {
   const [showEditor, setShowEditor] = useState(false);
   const [showComps, setShowComps] = useState(false);
   const [unauthorized, setUnauthorized] = useState(false);
+  const [bookingSearch, setBookingSearch] = useState('');
+  const [revoking, setRevoking] = useState<{ ticketId: string; student: string } | null>(null);
+  const [revokeReason, setRevokeReason] = useState('');
+  const [suspending, setSuspending] = useState<{ id: string; name: string } | null>(null);
+  const [scans, setScans] = useState<{ id: string; gate_label: string | null; created_at: string; scanned_by_name: string | null; ticket_code: string | null; attendee: string | null }[]>([]);
+  const [reports, setReports] = useState<StudentReport[]>([]);
 
   useEffect(() => {
     if (!profile) return;
@@ -43,13 +49,27 @@ export default function OrganizerDashboard() {
     if (!selected) return;
     (async () => {
       const [b, c, f] = await Promise.all([
-        supabase.from('bookings').select('*, profiles(full_name, student_id), events(name), tickets(*)').eq('event_id', selected).order('created_at', { ascending: false }),
+        supabase.from('bookings').select('*, profiles(id, full_name, student_id), events(name), tickets(*)').eq('event_id', selected).order('created_at', { ascending: false }),
         supabase.from('complimentary_tickets').select('*, tickets(qr_token, ticket_code, status)').eq('event_id', selected).order('created_at', { ascending: false }),
         supabase.from('feedback').select('*').eq('event_id', selected),
       ]);
       setBookings((b.data as unknown as Booking[]) ?? []);
       setComps((c.data as ComplimentaryTicket[]) ?? []);
       setFeedback((f.data as FeedbackRow[]) ?? []);
+      const [sc, reps] = await Promise.all([
+        supabase.from('attendance_scans').select('id, gate_label, created_at, ticket_id, scanned_by, tickets(ticket_code), profiles!attendance_scans_scanned_by_fkey(full_name)').eq('event_id', selected).order('created_at', { ascending: false }).limit(200),
+        supabase.from('student_reports').select('*, profiles(full_name), events(name)').eq('event_id', selected).order('created_at', { ascending: false }).limit(100),
+      ]);
+      const scRows = (sc.data as unknown as Record<string, unknown>[]) ?? [];
+      setScans(scRows.map((s) => ({
+        id: s.id as string,
+        gate_label: (s.gate_label as string | null) ?? null,
+        created_at: s.created_at as string,
+        scanned_by_name: ((s.profiles as Record<string, string> | null)?.full_name) ?? null,
+        ticket_code: ((s.tickets as Record<string, string> | null)?.ticket_code) ?? null,
+        attendee: null,
+      })));
+      setReports((reps.data as unknown as StudentReport[]) ?? []);
     })();
   }, [selected, showComps]);
 
@@ -205,9 +225,20 @@ export default function OrganizerDashboard() {
 
       {/* bookings */}
       <Card className="p-5 mb-6">
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
           <h3 className="font-semibold text-navy-900 dark:text-white flex items-center gap-2"><Ticket size={16} className="text-teal-500" />Bookings</h3>
-          <Button variant="secondary" onClick={() => setShowComps(true)}><Gift size={15} /> Issue complimentary</Button>
+          <div className="flex flex-wrap gap-2">
+            <div className="relative w-full sm:w-56">
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-surface-400" />
+              <input
+                value={bookingSearch}
+                onChange={(e) => setBookingSearch(e.target.value)}
+                placeholder="Search student, ID, code…"
+                className="w-full rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-700 pl-9 pr-3 py-2 text-sm text-navy-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-400"
+              />
+            </div>
+            <Button variant="secondary" onClick={() => setShowComps(true)}><Gift size={15} /> Issue complimentary</Button>
+          </div>
         </div>
         {bookings.length === 0 ? (
           <p className="text-sm text-surface-500 dark:text-surface-400">No bookings yet for this event.</p>
@@ -216,24 +247,80 @@ export default function OrganizerDashboard() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-surface-500 dark:text-surface-400 border-b border-surface-200 dark:border-navy-600">
-                  <th className="pb-2 pr-4">Code</th><th className="pb-2 pr-4">Student</th><th className="pb-2 pr-4">Qty</th><th className="pb-2 pr-4">Amount</th><th className="pb-2">Status</th>
+                  <th className="pb-2 pr-4">Code</th><th className="pb-2 pr-4">Student</th><th className="pb-2 pr-4">Booked at</th><th className="pb-2 pr-4">Qty</th><th className="pb-2 pr-4">Amount</th><th className="pb-2 pr-4">Status</th><th className="pb-2">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {bookings.map((b) => (
-                  <tr key={b.id} className="border-b border-surface-100 dark:border-navy-700 last:border-0">
-                    <td className="py-2.5 pr-4 font-mono text-xs">{b.booking_code}</td>
-                    <td className="py-2.5 pr-4">{(b.profiles as unknown as { full_name: string })?.full_name ?? '—'}</td>
-                    <td className="py-2.5 pr-4">{b.quantity}</td>
-                    <td className="py-2.5 pr-4">{formatPKR(b.total_amount)}</td>
-                    <td className="py-2.5"><Badge tone={b.status === 'confirmed' ? 'success' : b.status === 'cancelled' || b.status === 'refunded' ? 'error' : 'warning'}>{b.status.replace('_', ' ')}</Badge></td>
-                  </tr>
-                ))}
+                {bookings.filter((b) => {
+                  const q = bookingSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  const p = b.profiles as unknown as { full_name: string; student_id: string } | null;
+                  return [b.booking_code, p?.full_name, p?.student_id].some((v) => (v ?? '').toLowerCase().includes(q));
+                }).map((b) => {
+                  const p = b.profiles as unknown as { id: string; full_name: string; student_id: string } | null;
+                  const paid = (b.tickets as unknown as TicketT[] | null)?.find((t) => !t.is_complimentary);
+                  return (
+                    <tr key={b.id} className="border-b border-surface-100 dark:border-navy-700 last:border-0">
+                      <td className="py-2.5 pr-4 font-mono text-xs">{b.booking_code}</td>
+                      <td className="py-2.5 pr-4">{p?.full_name ?? '—'}</td>
+                      <td className="py-2.5 pr-4 text-xs text-surface-500 dark:text-surface-400">{formatDateTime(b.created_at)}</td>
+                      <td className="py-2.5 pr-4">{b.quantity}</td>
+                      <td className="py-2.5 pr-4">{formatPKR(b.total_amount)}</td>
+                      <td className="py-2.5 pr-4"><Badge tone={b.status === 'confirmed' ? 'success' : b.status === 'cancelled' || b.status === 'refunded' ? 'error' : 'warning'}>{b.status.replace('_', ' ')}</Badge></td>
+                      <td className="py-2.5">
+                        <div className="flex gap-1.5">
+                          {paid && (paid.status === 'valid' || paid.status === 'used') && (
+                            <Button variant="secondary" className="!py-1.5 !px-2.5 text-xs text-amber-600" onClick={() => setRevoking({ ticketId: paid.id, student: p?.full_name ?? 'this student' })}><ShieldOff size={13} /> Revoke</Button>
+                          )}
+                          {b.status === 'confirmed' && p?.id && (
+                            <Button variant="secondary" className="!py-1.5 !px-2.5 text-xs text-amber-600" onClick={() => setSuspending({ id: p.id, name: p.full_name ?? 'student' })}><Ban size={13} /> Suspend</Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </Card>
+
+      {/* scan log */}
+      <Card className="p-5 mb-6">
+        <h3 className="font-semibold text-navy-900 dark:text-white mb-3 flex items-center gap-2"><ScanLine size={16} className="text-teal-500" />Recent gate scans</h3>
+        {scans.length === 0 ? (
+          <p className="text-sm text-surface-500 dark:text-surface-400">No scans yet for this event.</p>
+        ) : (
+          <ul className="space-y-2 max-h-64 overflow-y-auto">
+            {scans.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 text-sm bg-surface-100 dark:bg-navy-700 rounded-xl px-4 py-2.5">
+                <span className="font-mono text-xs text-surface-500 dark:text-surface-400">{s.ticket_code ?? '—'}</span>
+                <span className="font-semibold text-navy-900 dark:text-white">{s.gate_label ? `Scanned at ${s.gate_label}` : 'Scanned'}</span>
+                <span className="text-xs text-surface-500 dark:text-surface-400">by {s.scanned_by_name ?? 'staff'} · {formatDateTime(s.created_at)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      {/* reports for their events */}
+      {reports.length > 0 && (
+        <Card className="p-5 mb-6">
+          <h3 className="font-semibold text-navy-900 dark:text-white mb-3 flex items-center gap-2"><MessageSquare size={16} className="text-teal-500" />Student reports for this event</h3>
+          <ul className="space-y-3">
+            {reports.map((r) => (
+              <li key={r.id} className="rounded-xl bg-surface-100 dark:bg-navy-700 px-4 py-3">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Badge tone={r.kind === 'complaint' ? 'error' : 'info'}>{r.kind}</Badge>
+                  <p className="text-xs text-surface-500 dark:text-surface-400">{r.profiles?.full_name ?? 'Student'} · {formatDateTime(r.created_at)}</p>
+                </div>
+                <p className="text-sm text-navy-900 dark:text-white mt-1.5">{r.body}</p>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       {/* comps list */}
       {comps.length > 0 && (
@@ -261,6 +348,32 @@ export default function OrganizerDashboard() {
       )}
       {showComps && ev && (
         <CompIssuer open event={ev} onClose={() => setShowComps(false)} onIssued={() => { setShowComps(false); setSelected(''); setSelected(ev.id); }} />
+      )}
+      {revoking && (
+        <Modal open onClose={() => setRevoking(null)} title="Revoke ticket — no refund">
+          <div className="space-y-4">
+            <Alert kind="warning">
+              <span className="font-semibold">{revoking.student}&apos;s ticket will be revoked.</span> Revocation is for SOP violations only, the student is notified, and <span className="font-semibold">no refund is issued</span>.
+            </Alert>
+            <Input label="Reason (notified to the student)" value={revokeReason} onChange={setRevokeReason} placeholder="e.g. Attempted entry with someone else's ID" />
+            <div className="flex gap-2">
+              <Button variant="secondary" className="flex-1" onClick={() => setRevoking(null)}>Cancel</Button>
+              <Button variant="danger" className="flex-1" onClick={async () => {
+                const e = await supabase.rpc('revoke_ticket', { p_ticket_id: revoking.ticketId, p_reason: revokeReason.trim() || 'SOP violation' });
+                if (e.error) { alert('Could not revoke the ticket. Please try again.'); return; }
+                setRevoking(null); setRevokeReason(''); setSelected('');
+                setSelected(ev?.id ?? '');
+              }}><ShieldOff size={15} /> Revoke ticket</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {suspending && (
+        <SuspendStudentModal
+          studentId={suspending.id}
+          studentName={suspending.name}
+          onClose={() => setSuspending(null)}
+        />
       )}
     </div>
   );
@@ -370,6 +483,39 @@ function EventEditor({ open, onClose, categories, organizerId, universityId, exi
         <div className="flex gap-3 pt-1">
           <Button variant="secondary" className="flex-1" onClick={onClose}>Cancel</Button>
           <Button className="flex-1" loading={busy} disabled={busy} onClick={save}>{existing ? 'Save changes' : 'Create event'}</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function SuspendStudentModal({ studentId, studentName, onClose }: { studentId: string; studentName: string; onClose: () => void }) {
+  const [hours, setHours] = useState('24');
+  const [reason, setReason] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function suspend() {
+    setErr(null);
+    const h = parseInt(hours, 10);
+    if (!Number.isFinite(h) || h < 1) { setErr('Enter a duration of at least 1 hour.'); return; }
+    if (!reason.trim()) { setErr('A reason is required — the student is notified of it.'); return; }
+    setBusy(true);
+    const { error } = await supabase.rpc('suspend_student', { p_profile_id: studentId, p_hours: h, p_reason: reason.trim() });
+    setBusy(false);
+    if (error) { setErr('Could not suspend the account. Try again.'); return; }
+    onClose();
+  }
+
+  return (
+    <Modal open onClose={onClose} title={`Suspend ${studentName}`}>
+      <div className="space-y-4">
+        <Input label="Duration (hours)" value={hours} onChange={setHours} required placeholder="e.g. 24" hint="The student cannot book tickets until it expires." />
+        <Input label="Reason" value={reason} onChange={setReason} required placeholder="e.g. SOP violation at gate" />
+        {err && <Alert kind="error">{err}</Alert>}
+        <div className="flex gap-2">
+          <Button variant="secondary" className="flex-1" onClick={onClose}>Cancel</Button>
+          <Button variant="danger" className="flex-1" loading={busy} disabled={busy} onClick={suspend}><Ban size={15} /> Suspend</Button>
         </div>
       </div>
     </Modal>
