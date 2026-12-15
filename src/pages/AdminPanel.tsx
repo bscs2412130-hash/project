@@ -46,11 +46,12 @@ export default function AdminPanel() {
     setErr(null);
     const status = decision === 'approved' ? 'active' : 'rejected';
     const { data, error: e1 } = await supabase.rpc('admin_set_profile_status', { p_profile_id: p.id, p_status: status });
-    if (e1 || data?.error) { setErr('Could not save the decision. Try again.'); return; }
+    if (e1) { setErr('Could not save the decision. Please try again.'); return; }
+    if (data?.error) { setErr('Could not save the decision. Please try again.'); return; }
     const { error: e2 } = await supabase.from('admin_approvals').upsert({
       profile_id: p.id, decision, decided_by: me!.id, decided_at: new Date().toISOString(),
     }, { onConflict: 'profile_id' });
-    if (e2) { setErr('Could not log the decision. Try again.'); return; }
+    if (e2) { setErr('Could not log the decision. Please try again.'); return; }
     await supabase.from('notifications').insert({
       user_id: p.id, kind: `organizer_${decision}`, channel: 'email',
       recipient: p.id, payload: { society: p.society_name },
@@ -62,7 +63,16 @@ export default function AdminPanel() {
     setErr(null);
     if (status === 'rejected' && (!notes || !notes.trim())) { setErr('A rejection reason is required.'); return; }
     const { data, error } = await supabase.rpc('admin_review_student', { p_profile_id: p.id, p_status: status, p_notes: notes?.trim() || null });
-    if (error || data?.error) { setErr('Could not update the account. Try again.'); return; }
+    if (error) { setErr('Could not update the account. Please try again.'); return; }
+    if (data?.error) {
+      const messages: Record<string, string> = {
+        not_authorized: 'Only super admins can review accounts.',
+        notes_required: 'A rejection reason is required.',
+        not_found: 'This student account no longer exists.',
+      };
+      setErr(messages[data.error as string] ?? 'Could not update the account. Please try again.');
+      return;
+    }
     await supabase.from('notifications').insert({
       user_id: p.id, kind: `student_${status === 'active' ? 'approved' : 'rejected'}`, channel: 'email',
       recipient: p.id, payload: { reason: notes?.trim() ?? null },
