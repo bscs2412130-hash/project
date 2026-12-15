@@ -287,9 +287,20 @@ function StudentReviewModal({ student, onClose, onDecision }: {
   const [docUrl, setDocUrl] = useState<string | null>(null);
   const [docFailed, setDocFailed] = useState(false);
   const [reason, setReason] = useState('');
+  const [hasTickets, setHasTickets] = useState<boolean | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const docIsPdf = student.student_document_path?.endsWith('.pdf');
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      if (!student.id) return;
+      const { count } = await supabase.from('bookings').select('id', { count: 'exact', head: true }).eq('student_id', student.id).in('status', ['confirmed', 'pending_payment']);
+      if (active) setHasTickets((count ?? 0) > 0);
+    })();
+    return () => { active = false; };
+  }, [student.id]);
 
   useEffect(() => {
     let active = true;
@@ -378,6 +389,14 @@ function StudentReviewModal({ student, onClose, onDecision }: {
           placeholder="e.g. ID card photo is not clear — please re-upload"
           hint="The student sees this reason on their verification screen."
         />
+        {hasTickets && reason.trim().length >= 5 && (
+          <Alert kind="warning">
+            This student holds booked tickets. Rejecting now gives them a <span className="font-semibold">48-hour grace period</span> (or until 72 hours before their earliest event, whichever is sooner) to upload correct documents. If they don't re-upload in time, their tickets are cancelled with a full refund. If they have no upcoming events, the rejection is immediate.
+          </Alert>
+        )}
+        {hasTickets === false && reason.trim().length >= 5 && (
+          <Alert kind="info">This student has no booked tickets, so the rejection takes effect immediately.</Alert>
+        )}
         {err && <Alert kind="error">{err}</Alert>}
         <div className="flex gap-2">
           <Button variant="secondary" className="flex-1" onClick={() => decide('rejected')} disabled={busy}>Reject with reason</Button>

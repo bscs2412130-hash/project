@@ -36,6 +36,8 @@ export interface Profile {
   pending_avatar_path?: string | null;
   pending_student_document_path?: string | null;
   pending_identity_document_type?: 'student_id_card' | 'cnic' | null;
+  rejected_at?: string | null;
+  rejection_deadline?: string | null;
 }
 
 export type EventType = 'university_hosted' | 'society' | 'sponsored' | 'external';

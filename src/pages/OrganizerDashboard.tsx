@@ -414,6 +414,7 @@ function EventEditor({ open, onClose, categories, organizerId, universityId, exi
   const [deadline, setDeadline] = useState(existing ? existing.booking_deadline.slice(0, 16) : '');
   const [cutoff, setCutoff] = useState(existing ? existing.cancellation_cutoff.slice(0, 16) : '');
   const [sop, setSop] = useState(existing?.entry_sop ?? '');
+  const [genderRestriction, setGenderRestriction] = useState<'all' | 'female'>(existing?.gender_restriction ?? 'all');
   const [publish, setPublish] = useState(existing ? existing.status === 'published' : true);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -429,7 +430,7 @@ function EventEditor({ open, onClose, categories, organizerId, universityId, exi
       ticket_price: Number(price) || 0, total_capacity: Number(capacity),
       starts_at: new Date(startsAt).toISOString(), ends_at: new Date(endsAt).toISOString(),
       booking_deadline: new Date(deadline).toISOString(), cancellation_cutoff: new Date(cutoff).toISOString(),
-      entry_sop: sop || null, status: (publish ? 'published' : 'draft') as 'published' | 'draft',
+      entry_sop: sop || null, gender_restriction: genderRestriction, status: (publish ? 'published' : 'draft') as 'published' | 'draft',
       organizer_id: organizerId, university_id: universityId,
     };
     const { error } = existing
@@ -457,6 +458,10 @@ function EventEditor({ open, onClose, categories, organizerId, universityId, exi
           <Select label="Event type" value={eventType} onChange={(v) => setEventType(v as typeof eventType)} options={[
             { value: 'university_hosted', label: 'University hosted' }, { value: 'society', label: 'Society' },
             { value: 'sponsored', label: 'Sponsored' }, { value: 'external', label: 'External' },
+          ]} />
+          <Select label="Gender restriction" value={genderRestriction} onChange={(v) => setGenderRestriction(v as 'all' | 'female')} options={[
+            { value: 'all', label: 'Open to everyone' },
+            { value: 'female', label: 'Females only' },
           ]} />
         </div>
         <div className="grid grid-cols-2 gap-3">

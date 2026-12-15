@@ -31,7 +31,8 @@ export default function VerificationPending() {
 
   if (!profile) return <Spinner label="Loading your account…" />;
 
-  const canReapply = profile.status === 'rejected' || profile.status === 'active';
+  const inGrace = profile.status === 'pending' && !!profile.rejection_deadline;
+  const canReapply = profile.status === 'rejected' || profile.status === 'active' || inGrace;
 
   function pickPhoto(f: File | null) {
     setErr(null);
@@ -92,9 +93,11 @@ export default function VerificationPending() {
   const messages: Record<string, { icon: typeof Clock; title: string; body: string; tone: string }> = {
     pending: {
       icon: Clock,
-      title: 'Verification in progress',
-      body: 'Your documents have been submitted. A UniPass administrator will review your ID and profile photo shortly. You can browse events meanwhile, but you will need an approved account to book tickets.',
-      tone: 'text-amber-500 bg-amber-50 dark:bg-amber-900/30',
+      title: profile?.rejection_deadline ? 'Documents re-upload required' : 'Verification in progress',
+      body: profile?.rejection_deadline
+        ? `Please upload your new document by ${new Date(profile.rejection_deadline).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}. If you don't upload correct documents in time, your booked tickets will be cancelled with a full refund.`
+        : 'Your documents have been submitted. A UniPass administrator will review your ID and profile photo shortly. You can browse events meanwhile, but you will need an approved account to book tickets.',
+      tone: profile?.rejection_deadline ? 'text-red-500 bg-red-50 dark:bg-red-900/30' : 'text-amber-500 bg-amber-50 dark:bg-amber-900/30',
     },
     rejected: {
       icon: XCircle,
