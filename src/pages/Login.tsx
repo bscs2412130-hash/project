@@ -3,13 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { Button, Input, Alert } from '@/components/ui';
-import { Ticket, ShieldCheck, QrCode, ArrowRight } from 'lucide-react';
+import { Ticket, ShieldCheck, QrCode, ArrowRight, Eye, EyeOff } from 'lucide-react';
 
 export default function Login() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [resetSent, setResetSent] = useState(false);
@@ -85,7 +86,17 @@ export default function Login() {
 
           <form onSubmit={submit} className="space-y-4">
             <Input label="Email" type="email" value={email} onChange={setEmail} required placeholder="you@university.edu.pk" />
-            <Input label="Password" type="password" value={password} onChange={setPassword} required placeholder="••••••••" />
+            <div className="relative">
+              <Input label="Password" type={showPassword ? 'text' : 'password'} value={password} onChange={setPassword} required placeholder="••••••••" />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 bottom-2.5 p-1 text-surface-400 hover:text-navy-700 dark:hover:text-white transition"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
             <Button type="submit" loading={busy} className="w-full" disabled={busy}>
               Sign in <ArrowRight size={16} />
             </Button>

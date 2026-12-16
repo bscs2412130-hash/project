@@ -37,7 +37,7 @@ export function Button({
 }
 
 export function Input({
-  label, value, onChange, type = 'text', placeholder, required, disabled, hint,
+  label, value, onChange, type = 'text', placeholder, required, disabled, hint, onBlur,
 }: {
   label: string;
   value: string;
@@ -47,6 +47,7 @@ export function Input({
   required?: boolean;
   disabled?: boolean;
   hint?: string;
+  onBlur?: () => void;
 }) {
   return (
     <label className="block">
@@ -60,6 +61,7 @@ export function Input({
         disabled={disabled}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
+        onBlur={onBlur}
         className="w-full rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-700 px-3.5 py-2.5 text-sm text-navy-900 dark:text-white placeholder:text-surface-400 focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-400 transition disabled:opacity-60"
       />
       {hint && <span className="block mt-1 text-xs text-surface-500 dark:text-surface-400">{hint}</span>}

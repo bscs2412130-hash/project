@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Upload, CheckCircle2, Camera } from 'lucide-react';
+import { Upload, CheckCircle2, Camera, Eye, EyeOff, X, Check } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { Button, Input, Alert, Card, Select } from '@/components/ui';
@@ -28,6 +28,8 @@ export default function StudentSignup() {
   const [cardFile, setCardFile] = useState<File | null>(null);
   const [documentType, setDocumentType] = useState<'student_id_card' | 'cnic'>('student_id_card');
   const [gender, setGender] = useState<'male' | 'female' | ''>('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [emailTouched, setEmailTouched] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const photoRef = useRef<HTMLInputElement>(null);
@@ -43,6 +45,19 @@ export default function StudentSignup() {
 
   const uni = universities.find((u) => u.id === universityId);
   const emailDomain = email.split('@')[1]?.toLowerCase() ?? '';
+
+  const passwordRules = useMemo(() => ([
+    { label: 'At least 8 characters', ok: password.length >= 8 },
+    { label: 'One uppercase letter (A–Z)', ok: /[A-Z]/.test(password) },
+    { label: 'One lowercase letter (a–z)', ok: /[a-z]/.test(password) },
+    { label: 'One number (0–9)', ok: /[0-9]/.test(password) },
+    { label: 'One special character (!@#$…)', ok: /[^A-Za-z0-9]/.test(password) },
+  ]), [password]);
+  const passwordValid = passwordRules.every((r) => r.ok);
+
+  const emailMatchesUni = !!uni && uni.email_domains.includes(emailDomain);
+  const emailBelongsToOtherUni = !emailMatchesUni && !!emailDomain && universities.some((u) => u.email_domains.includes(emailDomain));
+  const showEmailMismatch = emailTouched && !!emailDomain && !!uni && !emailMatchesUni;
 
   function pickPhoto(f: File | null) {
     setErr(null);
@@ -91,10 +106,18 @@ export default function StudentSignup() {
     setErr(null);
     if (!uni) { setErr('Select your university.'); return; }
     if (!emailDomain || !uni.email_domains.includes(emailDomain)) {
-      setErr(`Email must end with an approved domain for ${uni.name}: ${uni.email_domains.map((d) => '@' + d).join(', ')}`);
+      const other = universities.find((u) => u.email_domains.includes(emailDomain));
+      setErr(other
+        ? `That email belongs to ${other.name}. Please use your ${uni.name} email (${uni.email_domains.map((d) => '@' + d).join(' or ')}).`
+        : `Email must end with an approved domain for ${uni.name}: ${uni.email_domains.map((d) => '@' + d).join(', ')}`);
+      setStep(1);
       return;
     }
-    if (password.length < 8) { setErr('Password must be at least 8 characters.'); return; }
+    if (!passwordValid) {
+      setErr('Your password does not meet all the requirements yet.');
+      setStep(1);
+      return;
+    }
     if (!photoFile || !cardFile) { setErr('Both a profile photo and your student ID document are required.'); return; }
     if (!gender) { setErr('Select your gender — it is verified from your documents and used for females-only events.'); return; }
 
@@ -105,7 +128,12 @@ export default function StudentSignup() {
         password,
         options: { data: { full_name: fullName.trim() } },
       });
-      if (error) throw error;
+      if (error) {
+        if (error.message.includes('already registered') || error.message.includes('already exists')) {
+          throw new Error('An account with this email already exists. Please sign in instead, or use a different email.');
+        }
+        throw error;
+      }
       const uid = data.user!.id;
 
       const avatarPath = `${uid}/avatar.${photoFile.type === 'image/png' ? 'png' : 'jpg'}`;
@@ -124,7 +152,12 @@ export default function StudentSignup() {
         p_identity_document_type: documentType,
         p_gender: gender,
       });
-      if (submissionError || submission?.error) throw new Error('We could not submit your documents. Please try again.');
+      if (submissionError || submission?.error) {
+        if (submission?.error === 'student_id_taken') {
+          throw new Error('This registration ID is already used by another student at your university. Check your student ID or contact support.');
+        }
+        throw new Error('We could not submit your documents. Please try again.');
+      }
 
       navigate('/verification-pending');
     } catch (e2) {
@@ -171,13 +204,58 @@ export default function StudentSignup() {
               label="University email"
               type="email"
               value={email}
-              onChange={setEmail}
+              onChange={(v) => { setEmail(v); }}
+              onBlur={() => setEmailTouched(true)}
               required
               placeholder={uni ? `you@${uni.email_domains[0]}` : 'you@university.edu.pk'}
               hint={uni ? `Must end with: ${uni.email_domains.map((d) => '@' + d).join(' or ')}` : 'Validated against your university domain'}
             />
-            <Input label="Password" type="password" value={password} onChange={setPassword} required placeholder="At least 8 characters" />
-            <Button type="submit" className="w-full">Continue</Button>
+            {showEmailMismatch && (
+              <div className="-mt-2 rounded-xl border border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-900/30 px-3 py-2 text-xs text-red-700 dark:text-red-300 flex items-start gap-1.5">
+                <X size={13} className="mt-0.5 shrink-0" />
+                <span>
+                  {emailBelongsToOtherUni
+                    ? `This is a ${universities.find((u) => u.email_domains.includes(emailDomain))?.name} email. Please use your ${uni.name} email instead (${uni.email_domains.map((d) => '@' + d).join(' or ')}).`
+                    : `Please use your ${uni.name} email — it must end with ${uni.email_domains.map((d) => '@' + d).join(' or ')}.`}
+                </span>
+              </div>
+            )}
+            {emailMatchesUni && (
+              <div className="-mt-2 rounded-xl border border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-900/30 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                <Check size={13} /> {uni.name} email verified
+              </div>
+            )}
+            <div>
+              <div className="relative">
+                <Input
+                  label="Password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={setPassword}
+                  required
+                  placeholder="At least 8 characters"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 bottom-2.5 p-1 text-surface-400 hover:text-navy-700 dark:hover:text-white transition"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+              {password.length > 0 && (
+                <ul className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1">
+                  {passwordRules.map((r) => (
+                    <li key={r.label} className={`flex items-center gap-1.5 text-xs ${r.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-surface-400 dark:text-surface-500'}`}>
+                      {r.ok ? <Check size={12} className="shrink-0" /> : <X size={12} className="shrink-0" />}
+                      {r.label}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <Button type="submit" className="w-full" disabled={showEmailMismatch}>Continue</Button>
             <p className="text-center text-sm text-surface-500 dark:text-surface-400">
               Already registered? <Link to="/login" className="font-semibold text-teal-600 dark:text-teal-400 hover:underline">Sign in</Link>
             </p>

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { Button, Input, Alert, Card, Select } from '@/components/ui';
+import { Eye, EyeOff, Check, X } from 'lucide-react';
 import type { University } from '@/lib/types';
 
 export default function OrganizerSignup() {
@@ -17,6 +18,7 @@ export default function OrganizerSignup() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     supabase.from('universities').select('*').eq('is_active', true).then(({ data }) => setUniversities((data as University[]) ?? []));
@@ -27,6 +29,15 @@ export default function OrganizerSignup() {
     setErr(null);
     if (!universityId) { setErr('Select your university.'); return; }
     if (password.length < 8) { setErr('Password must be at least 8 characters.'); return; }
+    const domain = email.split('@')[1]?.toLowerCase() ?? '';
+    const uni = universities.find((u) => u.id === universityId);
+    if (uni && uni.email_domains.length > 0 && domain && !uni.email_domains.includes(domain)) {
+      const other = universities.find((u) => u.email_domains.includes(domain));
+      setErr(other
+        ? `That email belongs to ${other.name}. Please use your ${uni.name} email (${uni.email_domains.map((d) => '@' + d).join(' or ')}).`
+        : `Email must end with an approved domain for ${uni.name}: ${uni.email_domains.map((d) => '@' + d).join(', ')}`);
+      return;
+    }
     setBusy(true);
     try {
       const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
@@ -80,7 +91,17 @@ export default function OrganizerSignup() {
             options={[{ value: '', label: 'Select university' }, ...universities.map((u) => ({ value: u.id, label: u.name }))]}
           />
           <Input label="Email" type="email" value={email} onChange={setEmail} required placeholder="society@university.edu.pk" />
-          <Input label="Password" type="password" value={password} onChange={setPassword} required placeholder="At least 8 characters" />
+          <div className="relative">
+            <Input label="Password" type={showPassword ? 'text' : 'password'} value={password} onChange={setPassword} required placeholder="At least 8 characters" />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-3 bottom-2.5 p-1 text-surface-400 hover:text-navy-700 dark:hover:text-white transition"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
           <Button type="submit" loading={busy} disabled={busy} className="w-full">Submit application</Button>
           <p className="text-center text-sm text-surface-500 dark:text-surface-400">
             Already have an account? <Link to="/login" className="font-semibold text-teal-600 dark:text-teal-400 hover:underline">Sign in</Link>
