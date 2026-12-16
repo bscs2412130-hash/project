@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { Home, Ticket, Compass, LayoutDashboard, ShieldCheck, Menu, X, LogOut, QrCode, Receipt, ChevronDown, Bell } from 'lucide-react';
+import { Home, Ticket, Compass, LayoutDashboard, ShieldCheck, Menu, X, LogOut, QrCode, Receipt, ChevronDown, Bell, UserCircle2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 
@@ -131,6 +131,14 @@ export default function AppLayout() {
                           <p className="text-sm font-semibold text-navy-900 dark:text-white truncate">{profile.full_name || profile.society_name}</p>
                           <p className="text-xs text-surface-500 dark:text-surface-400 capitalize">{profile.role.replace('_', ' ')}</p>
                         </div>
+                        {profile.role === 'student' && (
+                          <button
+                            onClick={() => { setMenuOpen(false); navigate('/verification-pending'); }}
+                            className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-navy-700 dark:text-surface-100 hover:bg-surface-100 dark:hover:bg-navy-700 transition"
+                          >
+                            <UserCircle2 size={16} /> Update photo / ID
+                          </button>
+                        )}
                         <button
                           onClick={async () => { setMenuOpen(false); await signOut(); navigate('/'); }}
                           className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition"
