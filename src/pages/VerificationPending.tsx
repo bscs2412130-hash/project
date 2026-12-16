@@ -57,8 +57,8 @@ export default function VerificationPending() {
     setBusy(true);
     try {
       const uid = profile!.id;
-      let avatarPath = profile!.avatar_path ?? null;
-      let cardPath = profile!.student_document_path ?? null;
+      let avatarPath: string | null = null;
+      let cardPath: string | null = null;
 
       if (photoFile) {
         avatarPath = `${uid}/avatar.${photoFile.type === 'image/png' ? 'png' : 'jpg'}`;
@@ -74,11 +74,11 @@ export default function VerificationPending() {
       const { data, error } = await supabase.rpc('submit_avatar_update', {
         p_avatar_path: avatarPath,
         p_student_document_path: cardPath,
-        p_identity_document_type: documentType,
+        p_identity_document_type: cardFile ? documentType : '',
       });
       if (error || data?.error) throw new Error('Could not submit your documents. Please try again.');
 
-      setMsg('Submitted. Your documents are now waiting for admin approval — they will be reviewed shortly.');
+      setMsg('Submitted. Your documents are now waiting for admin approval — your current photo stays visible until they are approved.');
       setPhotoFile(null);
       setCardFile(null);
       setShowForm(false);
@@ -167,7 +167,7 @@ export default function VerificationPending() {
             <h1 className="font-display text-xl font-bold text-navy-900 dark:text-white">Upload documents</h1>
             {profile.status === 'active' && <p className="text-xs text-surface-500 dark:text-surface-400">Your current photo stays in use until the administrator approves the new one.</p>}
             <div>
-              <p className="block text-sm font-medium text-navy-800 dark:text-surface-100 mb-1.5">Passport-size photo <span className="text-accent-500">*</span></p>
+              <p className="block text-sm font-medium text-navy-800 dark:text-surface-100 mb-1.5">Passport-size photo <span className="text-surface-400 text-xs">(optional)</span></p>
               <button type="button" onClick={() => photoRef.current?.click()} className="w-full border-2 border-dashed border-surface-300 dark:border-navy-600 rounded-xl p-4 flex flex-col items-center gap-1.5 hover:border-teal-400 transition">
                 <Upload size={20} className="text-surface-400" />
                 <span className="text-xs text-surface-500 dark:text-surface-400">{photoFile ? photoFile.name : 'JPEG or PNG, white background'}</span>
@@ -184,7 +184,7 @@ export default function VerificationPending() {
               ]}
             />
             <div>
-              <p className="block text-sm font-medium text-navy-800 dark:text-surface-100 mb-1.5">Identity document <span className="text-accent-500">*</span></p>
+              <p className="block text-sm font-medium text-navy-800 dark:text-surface-100 mb-1.5">Identity document <span className="text-surface-400 text-xs">(optional)</span></p>
               <button type="button" onClick={() => cardRef.current?.click()} className="w-full border-2 border-dashed border-surface-300 dark:border-navy-600 rounded-xl p-4 flex flex-col items-center gap-1.5 hover:border-teal-400 transition">
                 <Upload size={20} className="text-surface-400" />
                 <span className="text-xs text-surface-500 dark:text-surface-400">{cardFile ? cardFile.name : 'Clear photo or PDF'}</span>

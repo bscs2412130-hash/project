@@ -30,15 +30,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loadProfile = useCallback(async (userId: string) => {
     const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
-    setProfile((data as Profile) ?? null);
-    if (data?.university_id) {
+    let profile = (data as Profile) ?? null;
+    if (profile?.avatar_path && !profile.avatar_url) {
+      const { data: signed } = await supabase.storage.from('student-docs').createSignedUrl(profile.avatar_path, 3600);
+      if (signed?.signedUrl) profile = { ...profile, avatar_url: signed.signedUrl };
+    }
+    setProfile(profile);
+    if (profile?.university_id) {
       const { data: uni } = await supabase.from('universities').select('*').eq('id', data.university_id).maybeSingle();
       setUniversity((uni as University) ?? null);
     } else {
       setUniversity(null);
     }
   }, []);
-
   useEffect(() => {
     let mounted = true;
 
