@@ -48,7 +48,7 @@ SELECT
   'published',
   '9772a02b-fade-4207-94d5-0e6bd9172e9c',
   'bb2e5398-3437-4a79-9861-5786bb847592',
-  'https://images.pexels.com/photos/14267300/pexels-photo-14267300.jpeg?auto=compress&cs=tinysrgb&h=650&w=940',
+  '/IMG_4274.jpeg',
   0
 WHERE NOT EXISTS (SELECT 1 FROM public.events WHERE name = 'Sun Struck — Winter Music Fest');
 
