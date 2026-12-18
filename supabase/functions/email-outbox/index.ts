@@ -127,14 +127,14 @@ Deno.serve(async (request: Request) => {
 
     if (outboxError) return respond({ error: "service_unavailable" }, 503);
     if (!outbox) return respond({ error: "email_not_found" }, 404);
+    if (outbox.status === "sent") return respond({ sent: true, already_sent: true });
 
     if (emailType === "cancellation") {
-      return await sendCancellationEmail(admin, userClient, bookingId, userResult.user.id, outbox, {
+      return await sendCancellationEmail(admin, bookingId, userResult.user.id, outbox, {
         resendKey,
         fromEmail,
       });
     }
-    if (outbox.status === "sent") return respond({ sent: true, already_sent: true });
 
     const { data: bookingData, error: bookingError } = await admin
       .from("bookings")
@@ -233,7 +233,6 @@ Deno.serve(async (request: Request) => {
 
 async function sendCancellationEmail(
   admin: ReturnType<typeof createClient>,
-  userClient: ReturnType<typeof createClient>,
   bookingId: string,
   studentId: string,
   outbox: OutboxRow,

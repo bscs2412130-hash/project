@@ -80,9 +80,18 @@ export default function MyTickets() {
       return;
     }
     setCancelling(null);
+    let emailNote = '';
+    if (data.email_queued) {
+      const { error: emailError } = await supabase.functions.invoke('email-outbox', {
+        body: { booking_id: cancelling.id, email_type: 'cancellation' },
+      });
+      emailNote = emailError
+        ? ' A cancellation confirmation email is queued and will arrive shortly.'
+        : ' A cancellation confirmation email has been sent to your account email.';
+    }
     setMsg(data.refund_initiated
-      ? `Booking cancelled. Your refund of ${formatPKR(data.refund_amount ?? cancelling.total_amount)} has been initiated and will appear in your transaction history.`
-      : 'Booking cancelled. Seats released.');
+      ? `Booking cancelled. Your refund of ${formatPKR(data.refund_amount ?? cancelling.total_amount)} has been initiated and will appear in your transaction history.${emailNote}`
+      : `Booking cancelled. Seats released.${emailNote}`);
     await load();
   }
 
