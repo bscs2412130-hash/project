@@ -28,6 +28,7 @@ type OutboxRow = {
   to_email: string;
   subject: string;
   status: string;
+  attempts: number;
 };
 
 function respond(body: Record<string, unknown>, status = 200): Response {
