@@ -36,6 +36,8 @@ export interface Profile {
   pending_avatar_path?: string | null;
   pending_student_document_path?: string | null;
   pending_identity_document_type?: 'student_id_card' | 'cnic' | null;
+  organizer_type?: 'university_society' | 'external_company' | null;
+  identity_document_path?: string | null;
   rejected_at?: string | null;
   rejection_deadline?: string | null;
 }

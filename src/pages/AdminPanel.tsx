@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
-import { ShieldCheck, Building2, UserCheck, UserX, Plus, Eye, FileText, Camera, Search, MessageSquare, Ban, Trash2, AlertTriangle } from 'lucide-react';
+import { ShieldCheck, Building2, Globe, UserCheck, UserX, Plus, Eye, FileText, Camera, Search, MessageSquare, Ban, Trash2, AlertTriangle, Users } from 'lucide-react';
 import { Card, Badge, Button, Spinner, EmptyState, Modal, Input, PageHeader, Alert, formatDateTime } from '@/components/ui';
 import type { Profile, University, StudentReport } from '@/lib/types';
-type ProfileRow = Profile & { universities?: { name: string } | null };
+type ProfileRow = Profile & { universities?: { name: string } | null; organizer_type?: 'university_society' | 'external_company' | null };
 
 export default function AdminPanel() {
   const { profile: me } = useAuth();
-  const [tab, setTab] = useState<'approvals' | 'reports' | 'universities'>('approvals');
+  const [tab, setTab] = useState<'approvals' | 'organizers' | 'reports' | 'universities'>('approvals');
   const [search, setSearch] = useState('');
   const [organizers, setOrganizers] = useState<Profile[]>([]);
   const [students, setStudents] = useState<Profile[]>([]);
@@ -17,6 +17,8 @@ export default function AdminPanel() {
   const [loading, setLoading] = useState(true);
   const [showUni, setShowUni] = useState(false);
   const [reviewing, setReviewing] = useState<Profile | null>(null);
+  const [reviewingOrganizer, setReviewingOrganizer] = useState<Profile | null>(null);
+  const [deletingOrganizer, setDeletingOrganizer] = useState<Profile | null>(null);
   const [suspending, setSuspending] = useState<Profile | null>(null);
   const [deleting, setDeleting] = useState<Profile | null>(null);
   const [reports, setReports] = useState<StudentReport[]>([]);
@@ -95,6 +97,13 @@ export default function AdminPanel() {
 
   const pendingOrganizers = organizers.filter((o) => o.status === 'pending');
 
+  async function setOrganizerStatus(p: Profile, status: 'active' | 'suspended') {
+    setErr(null);
+    const { data, error } = await supabase.rpc('admin_set_profile_status', { p_profile_id: p.id, p_status: status });
+    if (error || data?.error) { setErr('Could not update the organizer. Please try again.'); return; }
+    await load();
+  }
+
   return (
     <div className="animate-fade-up">
       <PageHeader title="Super Admin" subtitle="Approve organizers and manage universities" />
@@ -102,6 +111,9 @@ export default function AdminPanel() {
       <div className="flex gap-2 mb-5">
         <button onClick={() => setTab('approvals')} className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${tab === 'approvals' ? 'bg-teal-500 text-white' : 'bg-white dark:bg-navy-700 text-navy-700 dark:text-white border border-surface-300 dark:border-navy-600'}`}>
           Approvals {pendingOrganizers.length > 0 && <span className="ml-1.5 rounded-full bg-accent-500 text-white text-[11px] px-1.5 py-0.5">{pendingOrganizers.length}</span>}
+        </button>
+        <button onClick={() => setTab('organizers')} className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${tab === 'organizers' ? 'bg-teal-500 text-white' : 'bg-white dark:bg-navy-700 text-navy-700 dark:text-white border border-surface-300 dark:border-navy-600'}`}>
+          Organizers <span className="ml-1.5 rounded-full bg-surface-200 dark:bg-navy-600 text-[11px] px-1.5 py-0.5">{organizers.length}</span>
         </button>
         <button onClick={() => setTab('reports')} className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${tab === 'reports' ? 'bg-teal-500 text-white' : 'bg-white dark:bg-navy-700 text-navy-700 dark:text-white border border-surface-300 dark:border-navy-600'}`}>
           Reports
@@ -195,6 +207,56 @@ export default function AdminPanel() {
         </div>
       )}
 
+      {tab === 'organizers' && (
+        <Card className="p-5">
+          <h3 className="font-semibold text-navy-900 dark:text-white mb-3 flex items-center gap-2"><Users size={17} className="text-teal-500" />All organizers ({organizers.length})</h3>
+          {organizers.length === 0 ? (
+            <p className="text-sm text-surface-500 dark:text-surface-400">No organizers registered yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs text-surface-500 dark:text-surface-400 border-b border-surface-200 dark:border-navy-600">
+                    <th className="pb-2 pr-4">Organization</th><th className="pb-2 pr-4">Contact</th><th className="pb-2 pr-4">University</th><th className="pb-2 pr-4">Type</th><th className="pb-2 pr-4">Status</th><th className="pb-2">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {organizers.map((o) => (
+                    <tr key={o.id} className="border-b border-surface-100 dark:border-navy-700 last:border-0">
+                      <td className="py-2.5 pr-4 font-medium">{o.society_name}</td>
+                      <td className="py-2.5 pr-4">{o.contact_person ?? '—'}</td>
+                      <td className="py-2.5 pr-4">{(o as ProfileRow).universities?.name ?? '—'}</td>
+                      <td className="py-2.5 pr-4">
+                        {o.organizer_type
+                          ? <Badge tone={o.organizer_type === 'university_society' ? 'info' : 'warning'}>{o.organizer_type === 'university_society' ? 'University society' : 'External company'}</Badge>
+                          : <span className="text-surface-400">—</span>}
+                      </td>
+                      <td className="py-2.5 pr-4">
+                        <Badge tone={o.status === 'active' ? 'success' : o.status === 'pending' ? 'warning' : 'error'}>{o.status}</Badge>
+                      </td>
+                      <td className="py-2.5">
+                        <div className="flex flex-wrap gap-1.5">
+                          <Button variant="secondary" className="!py-1.5 !px-2.5 text-xs" onClick={() => setReviewingOrganizer(o)}><Eye size={13} /> Review</Button>
+                          {o.status === 'active' && (
+                            <>
+                              <Button variant="secondary" className="!py-1.5 !px-2.5 text-xs text-amber-600" onClick={() => setOrganizerStatus(o, 'suspended')}><Ban size={13} /> Suspend</Button>
+                              <Button variant="danger" className="!py-1.5 !px-2.5 text-xs" onClick={() => setDeletingOrganizer(o)}><Trash2 size={13} /> Delete</Button>
+                            </>
+                          )}
+                          {o.status === 'suspended' && (
+                            <Button variant="secondary" className="!py-1.5 !px-2.5 text-xs text-emerald-600" onClick={() => setOrganizerStatus(o, 'active')}>Reinstate</Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
       {tab === 'universities' && (
         <div>
           <div className="flex justify-end mb-3">
@@ -225,6 +287,33 @@ export default function AdminPanel() {
             </div>
           )}
         </div>
+      )}
+
+      {reviewingOrganizer && (
+        <OrganizerReviewModal
+          organizer={reviewingOrganizer}
+          onClose={() => setReviewingOrganizer(null)}
+          onDecision={async (o, decision) => { setReviewingOrganizer(null); await decide(o, decision); }}
+        />
+      )}
+
+      {deletingOrganizer && (
+        <Modal open onClose={() => setDeletingOrganizer(null)} title="Delete organizer account">
+          <div className="space-y-4">
+            <Alert kind="warning">
+              <span className="font-semibold">This cannot be undone.</span> {deletingOrganizer.society_name}&apos;s upcoming events will be cancelled and every ticket-holder refunded in full, then the account will be permanently removed.
+            </Alert>
+            <div className="flex gap-2">
+              <Button variant="secondary" className="flex-1" onClick={() => setDeletingOrganizer(null)}>Keep account</Button>
+              <Button variant="danger" className="flex-1" onClick={async () => {
+                setErr(null);
+                const { data, error } = await supabase.rpc('admin_delete_organizer', { p_profile_id: deletingOrganizer.id });
+                if (error || data?.error) { setErr('Could not delete the organizer. Try again.'); return; }
+                setDeletingOrganizer(null); await load();
+              }}><Trash2 size={15} /> Delete permanently</Button>
+            </div>
+          </div>
+        </Modal>
       )}
 
       {reviewing && (
@@ -285,6 +374,73 @@ export default function AdminPanel() {
 
       {showUni && <AddUniversity open onClose={() => setShowUni(false)} onSaved={async () => { setShowUni(false); await load(); }} />}
     </div>
+  );
+}
+
+function OrganizerReviewModal({ organizer, onClose, onDecision }: {
+  organizer: Profile;
+  onClose: () => void;
+  onDecision: (p: Profile, decision: 'approved' | 'rejected') => void;
+}) {
+  const [docUrl, setDocUrl] = useState<string | null>(null);
+  const isPdf = organizer.identity_document_path?.endsWith('.pdf');
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      if (!organizer.identity_document_path || isPdf) return;
+      const { data } = await supabase.storage.from('student-docs').createSignedUrl(organizer.identity_document_path, 300);
+      if (active && data?.signedUrl) setDocUrl(data.signedUrl);
+    })();
+    return () => { active = false; };
+  }, [organizer.identity_document_path, isPdf]);
+
+  const docLabel = organizer.organizer_type === 'external_company' ? 'CNIC' : 'University ID card';
+
+  return (
+    <Modal open onClose={onClose} title="Review organizer">
+      <div className="space-y-4">
+        <div className="rounded-xl bg-surface-100 dark:bg-navy-700 p-4">
+          <p className="font-semibold text-navy-900 dark:text-white">{organizer.society_name}</p>
+          <p className="text-xs text-surface-500 dark:text-surface-400 mt-0.5">Contact: {organizer.contact_person ?? '—'}</p>
+          <div className="flex items-center gap-2 mt-2 flex-wrap">
+            <Badge tone={organizer.status === 'active' ? 'success' : organizer.status === 'pending' ? 'warning' : 'error'}>{organizer.status}</Badge>
+            {organizer.organizer_type && (
+              <Badge tone={organizer.organizer_type === 'university_society' ? 'info' : 'warning'}>
+                {organizer.organizer_type === 'university_society' ? 'University society' : 'External company'}
+              </Badge>
+            )}
+          </div>
+        </div>
+
+        <div>
+          <p className="text-xs font-medium text-surface-500 dark:text-surface-400 mb-1.5 flex items-center gap-1"><FileText size={12} /> Proof of identity — {docLabel}</p>
+          {docUrl ? (
+            <img src={docUrl} alt={docLabel} className="w-full max-h-80 rounded-xl object-contain border border-surface-200 dark:border-navy-600 bg-white" />
+          ) : isPdf ? (
+            <a
+              href="#"
+              onClick={async (e) => {
+                e.preventDefault();
+                const { data } = await supabase.storage.from('student-docs').createSignedUrl(organizer.identity_document_path!, 300);
+                if (data?.signedUrl) window.open(data.signedUrl, '_blank', 'noopener');
+              }}
+              className="w-full rounded-xl bg-surface-100 dark:bg-navy-700 grid place-items-center py-8 text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline"
+            >
+              Open PDF document
+            </a>
+          ) : (
+            <div className="w-full rounded-xl bg-surface-100 dark:bg-navy-700 grid place-items-center py-8 text-xs text-surface-400">No identity document uploaded</div>
+          )}
+        </div>
+
+        <div className="flex gap-2">
+          <Button variant="secondary" className="flex-1" onClick={() => onDecision(organizer, 'rejected')}>Reject</Button>
+          <Button className="flex-1" onClick={() => onDecision(organizer, 'approved')}>Approve</Button>
+        </div>
+        <p className="text-[11px] text-surface-400 text-center">Suspension and deletion are available from the Organizers tab once approved.</p>
+      </div>
+    </Modal>
   );
 }
 

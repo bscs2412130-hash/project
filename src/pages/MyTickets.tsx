@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { QRCodeCanvas } from 'qrcode.react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
-import { Ticket as TicketIcon, CalendarDays, MapPin, XCircle, Download } from 'lucide-react';
+import { Ticket as TicketIcon, CalendarDays, MapPin, XCircle, Download, Clock3, UserCircle2 } from 'lucide-react';
 import { Card, Badge, Button, Spinner, EmptyState, Modal, Alert, formatPKR, formatDateTime, PageHeader } from '@/components/ui';
 import type { Booking, Ticket, EventRow } from '@/lib/types';
 
@@ -17,6 +17,13 @@ export default function MyTickets() {
   const [refundAccount, setRefundAccount] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    if (!bookings.some((b) => b.status === 'pending_payment')) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [bookings]);
 
   async function load() {
     if (!profile) return;
@@ -41,7 +48,8 @@ export default function MyTickets() {
   async function cancelBooking() {
     if (!cancelling) return;
     setErr(null);
-    const paid = cancelling.total_amount > 0;
+    // pending_payment means no successful payment exists, so there is nothing to refund
+    const paid = cancelling.status !== 'pending_payment' && cancelling.total_amount > 0;
     const account = refundAccount.trim();
     if (paid) {
       if (refundMethod === 'bank') {
@@ -87,6 +95,16 @@ export default function MyTickets() {
   return (
     <div className="animate-fade-up">
       <PageHeader title="My Tickets" subtitle="Your booked tickets and their QR codes" />
+      {profile?.role === 'student' && profile.status === 'active' && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-900/20 px-4 py-3 animate-fade-up">
+          <p className="text-xs text-teal-800 dark:text-teal-200">
+            Need a newer passport-size photo? You can update it any time — it goes to the admin for a quick approval.
+          </p>
+          <Link to="/verification-pending">
+            <Button variant="secondary" className="!py-1.5 !px-3 text-xs"><UserCircle2 size={14} /> Update photo / ID</Button>
+          </Link>
+        </div>
+      )}
       {msg && <div className="mb-4"><Alert kind="success">{msg}</Alert></div>}
 
       {bookings.length === 0 ? (
@@ -101,6 +119,9 @@ export default function MyTickets() {
           {bookings.map((b) => {
             const ev = b.events as unknown as EventRow;
             const tickets = (b.tickets ?? []) as Ticket[];
+            const minsLeft = b.status === 'pending_payment'
+              ? Math.max(0, 30 - (now - new Date(b.created_at).getTime()) / 60000)
+              : null;
             return (
               <Card key={b.id} className="p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -113,6 +134,14 @@ export default function MyTickets() {
                       <p className="flex items-center gap-1.5"><CalendarDays size={13} />{ev && formatDateTime(ev.starts_at)}</p>
                       <p className="flex items-center gap-1.5"><MapPin size={13} />{ev?.venue} · {ev?.universities?.name}</p>
                     </div>
+                    {minsLeft !== null && (
+                      <div className={`mt-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-bold ${minsLeft > 5 ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300' : 'bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-300'}`}>
+                        <Clock3 size={12} />
+                        {minsLeft > 0
+                          ? `Complete payment within ${Math.floor(minsLeft)}:${String(Math.floor((minsLeft % 1) * 60)).padStart(2, '0')} or this booking is cancelled`
+                          : 'Payment window expired — this booking will be cancelled automatically'}
+                      </div>
+                    )}
                   </div>
                   <div className="text-right">
                     <p className="font-bold text-navy-900 dark:text-white">{formatPKR(b.total_amount)}</p>
@@ -136,9 +165,11 @@ export default function MyTickets() {
                     {err && <div className="mb-3"><Alert kind="error">{err}</Alert></div>}
                     <p className="text-sm text-surface-500 dark:text-surface-400">
                       This will release {cancelling.quantity} seat{cancelling.quantity > 1 ? 's' : ''} for {(cancelling.events as unknown as EventRow)?.name}
-                      {cancelling.total_amount > 0 && ` and start a refund of ${formatPKR(cancelling.total_amount)}`}. This cannot be undone.
+                      {cancelling.status === 'pending_payment'
+                        ? '. No payment was taken yet, so nothing will be refunded.'
+                        : cancelling.total_amount > 0 && ` and start a refund of ${formatPKR(cancelling.total_amount)}`}. This cannot be undone.
                     </p>
-                    {cancelling.total_amount > 0 && ev && (() => {
+                    {cancelling.status !== 'pending_payment' && cancelling.total_amount > 0 && ev && (() => {
                       const hours = (new Date(ev.starts_at).getTime() - Date.now()) / 36e5;
                       const note = hours < 6
                         ? 'Cancellation is closed — under 6 hours to start. No refund is possible.'
@@ -147,7 +178,7 @@ export default function MyTickets() {
                         : 'More than 24 hours to start — you will receive a 100% refund.';
                       return <p className="mt-2 text-xs font-semibold text-navy-800 dark:text-surface-100">{note}</p>;
                     })()}
-                    {cancelling.total_amount > 0 && (
+                    {cancelling.status !== 'pending_payment' && cancelling.total_amount > 0 && (
                       <div className="mt-3 space-y-3">
                         <p className="text-sm font-semibold text-navy-800 dark:text-white">Where should we send your refund?</p>
                         <div className="grid grid-cols-3 gap-2">
@@ -179,7 +210,7 @@ export default function MyTickets() {
                     )}
                     <div className="mt-4 flex gap-3">
                       <Button variant="secondary" className="flex-1" onClick={() => setCancelling(null)}>Keep booking</Button>
-                      <Button variant="danger" className="flex-1" onClick={cancelBooking}>{cancelling.total_amount > 0 ? 'Confirm cancel & refund' : 'Confirm cancel'}</Button>
+                      <Button variant="danger" className="flex-1" onClick={cancelBooking}>{cancelling.status !== 'pending_payment' && cancelling.total_amount > 0 ? 'Confirm cancel & refund' : 'Confirm cancel'}</Button>
                     </div>
                   </div>
                 )}
