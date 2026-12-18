@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { Search, CalendarDays, MapPin, Ticket, Filter, Compass } from 'lucide-react';
 import { Card, Badge, Spinner, EmptyState, formatPKR, formatDateTime } from '@/components/ui';
 import type { Category, EventRow, University } from '@/lib/types';
+import { resolveCoverUrl } from '@/lib/media';
 
 export default function Discover() {
   const [events, setEvents] = useState<EventRow[]>([]);
@@ -159,12 +160,13 @@ export default function Discover() {
             const remaining = e.total_capacity - e.booked_seats;
             const soldOut = remaining <= 0;
             const past = new Date(e.starts_at) < new Date();
+            const coverUrl = resolveCoverUrl(e.cover_url);
             return (
               <Link key={e.id} to={`/events/${e.id}`} className="group">
                 <Card className="card-shine overflow-hidden h-full transition-all duration-300 group-hover:shadow-pop group-hover:-translate-y-1">
                   <div className="relative h-44 bg-gradient-to-br from-navy-600 to-teal-700">
-                    {e.cover_url ? (
-                      <img src={e.cover_url} alt={e.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
+                    {coverUrl ? (
+                      <img src={coverUrl} alt={e.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
                     ) : (
                       <div className="h-full grid place-items-center text-white/30"><Ticket size={44} /></div>
                     )}

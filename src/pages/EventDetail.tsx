@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import { CalendarDays, MapPin, Building2, Users, Ticket as TicketIcon, Clock3, ArrowLeft, Minus, Plus, ShieldCheck, AlertTriangle, MailCheck } from 'lucide-react';
 import { Card, Badge, Button, Spinner, Alert, Modal, formatPKR, formatDateTime } from '@/components/ui';
 import type { EventRow } from '@/lib/types';
+import { resolveCoverUrl } from '@/lib/media';
 
 export default function EventDetail() {
   const { id } = useParams<{ id: string }>();
@@ -48,6 +49,7 @@ export default function EventDetail() {
   const soldOut = remaining <= 0;
   const deadlinePassed = new Date(event.booking_deadline) < new Date();
   const canBook = event.status === 'published' && !soldOut && !deadlinePassed && new Date(event.starts_at) > new Date();
+  const coverUrl = resolveCoverUrl(event.cover_url);
 
   async function startBooking() {
     if (!profile) { navigate('/login'); return; }
@@ -82,8 +84,8 @@ export default function EventDetail() {
       </button>
 
       <div className="relative h-56 sm:h-72 rounded-3xl overflow-hidden bg-navy-100 dark:bg-navy-700 mb-6">
-        {event.cover_url ? (
-          <img src={event.cover_url} alt={event.name} className="h-full w-full object-cover" />
+        {coverUrl ? (
+          <img src={coverUrl} alt={event.name} className="h-full w-full object-cover" />
         ) : (
           <div className="h-full grid place-items-center text-navy-300 dark:text-navy-500"><TicketIcon size={56} /></div>
         )}
