@@ -6,7 +6,7 @@
 - Multi-university support; SZABIST, IBA, IoBM pre-loaded, admin can add more.
 - Three roles:
   - **Students**: register with university email (domain-validated), upload profile photo + ID document for verification, browse/filterable event marketplace, book seats (overselling prevented at DB level), pay via sandbox JazzCash/Easypaisa/card with OTP, cancel with penalty rules, rate attended events, send suggestions/complaints, receive notifications (bell). Can request photo/ID change anytime (independent photo-only or document-only submissions); new image hidden pending admin approval (old one shows until then).
-  - **Organizers**: dashboard analytics, create/edit events (incl. gender restriction), CSV export, complimentary tickets, camera gate scanner with attendee-photo verification, offline scan mode with queue + sync, bookings search, ticket revocation, student suspension, scan log, complaint/suggestion reports. Registration captures organizer type (university society vs external company) with identity proof upload. Analytics include sales-timeline charts (per-day bars, 24-hour chart, cumulative line, highlights, plain-language peak insight) plus revenue breakdown (total earnings, avg ticket price, earnings/day, best earning day/hour, combined tickets+money tooltips, PKR bar chart) and a gender-split bar (male/female/not-set counts + percentages) in the Capacity & attendance card for security planning.
+  - **Organizers**: dashboard analytics, create/edit events (incl. gender restriction), CSV export, complimentary tickets, camera gate scanner with attendee-photo verification, offline scan mode with queue + sync, bookings search, ticket revocation, student suspension, scan log, complaint/suggestion reports. Registration captures organizer type (university society vs external company) with identity proof upload. Analytics include sales-timeline charts (per-day bars, 24-hour chart, cumulative line, highlights, plain-language peak insight), revenue breakdown (total earnings, avg ticket price, earnings/day, best earning day/hour, combined tickets+money tooltips, PKR bar chart), and a gender-split bar (male/female/not-set counts + percentages) in the Capacity & attendance card for security planning.
   - **Super admins**: approve organizers, verify students, approve photo/ID change requests, manage universities, suspend/delete students, review reports. Organizer deletion cascades: cancel upcoming events and fully refund ticket-holders first.
 
 ## Brand personality & voice
@@ -42,19 +42,18 @@
 - **Feedback rules (DB-enforced):** suggestions accepted any time for a booked event; complaints only after event ends. Any ticket holder can send suggestions/complaints even when ineligible for star ratings; all reports surface on organizer dashboard ("Student reports for this event").
 - Duplicate prevention: one account per email; one registration ID per student per university in DB. Email-domain mismatch blocked at signup step 1. Approval/rejection actions queue confirmation emails.
 - **Sales analytics:** "sold" = payment-confirmed or checked-in bookings only; daily/hourly buckets from booking timestamps per event; revenue = ticket price × confirmed sales; event-switcher aware.
-- **Demo event:** "Sun Struck — Beach Party 2026": Sandspit Beach, Karachi, Dec 20 2026, 3–9 PM, PKR 1,200, capacity 150, real beach-party-at-sunset cover photo, description covering DJs, bonfire zones, food stalls, sunset dance set; entry notes round-trip campus transport included and swimming restricted to marked area. Organized by demo organizer "SZABIST Student Council" (app cannot create new auth accounts from the chat). 20 seeded tickets across last 8 days with two peak days and evening-weighted (7–10 PM) sales. `events.name` has no unique constraint — seeding uses NOT EXISTS guard.
+- **Demo event:** "Sun Struck — Beach Party 2026": Sandspit Beach, Karachi, Dec 20 2026, 3–9 PM, **PKR 1,800** (updated from 1,200 at user request), capacity 150, real beach-party-at-sunset cover photo, description covering DJs, bonfire zones, food stalls, sunset dance set; entry notes round-trip campus transport included and swimming restricted to marked area. Organized by demo organizer "SZABIST Student Council" (app cannot create new auth accounts from the chat). 20 seeded tickets across last 8 days with two peak days and evening-weighted (7–10 PM) sales; seeded totals re-priced to match → organizer revenue analytics shows PKR 36,000. A separate live pending (unpaid) booking kept its original reserved amount, excluded from re-pricing. `events.name` has no unique constraint — seeding uses NOT EXISTS guard.
 - Scan log records gate label, scanner identity, timestamp. Demo accounts exist (credentials/OTP omitted); payments sandbox-only.
 - Notification log + dedup table ready for edge function; real email/WhatsApp not wired. Ratings restricted to attendees. Typecheck + production build verified passing.
 
 ## Open questions & assumptions
 
-- Awaiting user test of: gender-split bar, feedback page suggestion/complaint flow, revenue breakdown, Sun Struck demo analytics, photo-change flow, unpaid-booking countdown, organizer signup with identity proof, admin organizer management.
+- Awaiting user test of: gender-split bar, feedback page suggestion/complaint flow, revenue breakdown, Sun Struck demo analytics (at new 1,800 price), photo-change flow, unpaid-booking countdown, organizer signup with identity proof, admin organizer management.
 - Manual preview walkthrough pending: females-only booking as male test account, ticket revocation, full rejection-grace flow, split-screen login, Discover cards.
-- User offered changes to Sun Struck timing/price/capacity — none requested yet.
+- User has adjusted Sun Struck pricing once; watch for further timing/price/capacity tweaks.
 - Production payment provider keys? Automated refund payouts supported?
 - Which provider will plug into the notification log for email/WhatsApp?
 - Verification requirements for societies vs external companies beyond ID card/CNIC?
 - Additional universities/email domains beyond the pre-loaded three?
 - Scanner: hardware/device constraints beyond browser camera?
-- Analytics expansion (export, timeframe filters)? Cover-image uploads replacing URLs? Should Sun Struck be reassigned to a real council organizer account later?
-- Should complaints also be receivable by super admins, or organizers only?
+- Analytics expansion (export, timeframe filters)? Cover-image uploads replacing URLs? Should Sun Struck…

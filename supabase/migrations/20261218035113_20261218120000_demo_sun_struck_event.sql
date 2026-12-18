@@ -11,7 +11,7 @@ Give the organizer analytics a realistic dataset:
   (7-9 PM), so the sales-timeline charts show meaningful shapes.
 
 2. Data
-- Event: capacity 150, PKR 1200, published, cover photo, entry SOP.
+- Event: capacity 150, PKR 1800, published, cover photo, entry SOP.
 - Organizer profile: society_name renamed to 'SZABIST Student Council' (no
   other field changes, no other organizer affected).
 - Bookings: status 'confirmed', created_at back-dated across Dec 6-13, 2026
@@ -37,7 +37,7 @@ SELECT
   'SZABIST Student Council brings you Sun Struck, the biggest winter music festival of the season: live bands, food stalls, and a sunset headline set on the main lawn. Open to students of all partner universities.',
   'SZABIST Main Lawn, Karachi',
   'society',
-  1200,
+  1800,
   150,
   '2026-12-20T15:00:00+05:00',
   '2026-12-20T21:00:00+05:00',
@@ -94,7 +94,7 @@ BEGIN
     v_code := 'BK-SUN' || lpad(v_n::text, 3, '0');
 
     INSERT INTO public.bookings (booking_code, student_id, event_id, quantity, total_amount, status, created_at, updated_at)
-    VALUES (v_code, v_sid, v_event, v_qty, 1200 * v_qty, 'confirmed', v_at, v_at);
+    VALUES (v_code, v_sid, v_event, v_qty, 1800 * v_qty, 'confirmed', v_at, v_at);
 
     INSERT INTO public.tickets (ticket_code, booking_id, event_id, attendee_id, seat_number, is_complimentary, status, created_at)
     SELECT 'TK-SUN' || lpad((v_n * 10 + gs)::text, 4, '0'), b.id, v_event, v_sid, gs, false, 'valid', v_at
