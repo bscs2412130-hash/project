@@ -14,6 +14,10 @@ function dateKey(d: Date) {
   return `${d.getFullYear()}-${m}-${`${d.getDate()}`.padStart(2, '0')}`;
 }
 
+function compactDayLabel(label: string) {
+  return label.replace(',', '').split(' ').slice(0, 2).join(' ');
+}
+
 export default function SalesInsights({ bookings, capacity }: { bookings: Booking[]; capacity: number }) {
   const data = useMemo(() => {
     // a ticket is "sold" once its booking is confirmed (paid) or checked in
@@ -130,7 +134,7 @@ export default function SalesInsights({ bookings, capacity }: { bookings: Bookin
             ))}
           </div>
           <div className="flex gap-2 min-w-[520px] mt-2 px-1">
-            {days.map((d) => <span key={d.key} className="w-8 shrink-0 text-center text-[10px] leading-tight text-surface-600 dark:text-surface-300 whitespace-nowrap">{d.label.replace(',', '')}</span>)}
+            {days.map((d) => <span key={d.key} className="w-8 shrink-0 text-center text-[10px] leading-tight text-surface-600 dark:text-surface-300 whitespace-nowrap">{compactDayLabel(d.label)}</span>)}
           </div>
         </div>
         {selectedDay && (
@@ -154,7 +158,7 @@ export default function SalesInsights({ bookings, capacity }: { bookings: Bookin
               ))}
             </div>
             <div className="flex gap-2 min-w-[520px] mt-2 px-1">
-              {days.map((d) => <span key={d.key} className="w-8 shrink-0 text-center text-[10px] leading-tight text-surface-600 dark:text-surface-300 whitespace-nowrap">{d.label.replace(',', '')}</span>)}
+              {days.map((d) => <span key={d.key} className="w-8 shrink-0 text-center text-[10px] leading-tight text-surface-600 dark:text-surface-300 whitespace-nowrap">{compactDayLabel(d.label)}</span>)}
             </div>
           </div>
         </div>
