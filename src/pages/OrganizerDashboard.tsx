@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import {
-  LayoutDashboard, Ticket, Users, Banknote, Clock, PlusCircle, Pencil, QrCode, Download,
+  Ticket, Users, Banknote, PlusCircle, Pencil, QrCode, Download,
   Gift, BarChart3, MessageSquare, CalendarDays, Search, Ban, ShieldOff, ScanLine,
 } from 'lucide-react';
 import { Card, Badge, Button, Spinner, EmptyState, Modal, Input, Select, StatCard, PageHeader, Alert, formatPKR, formatDateTime } from '@/components/ui';

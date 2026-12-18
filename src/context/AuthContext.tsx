@@ -37,7 +37,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     setProfile(profile);
     if (profile?.university_id) {
-      const { data: uni } = await supabase.from('universities').select('*').eq('id', data.university_id).maybeSingle();
+      const { data: uni } = await supabase.from('universities').select('*').eq('id', profile.university_id).maybeSingle();
       setUniversity((uni as University) ?? null);
     } else {
       setUniversity(null);
