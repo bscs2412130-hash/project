@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { TrendingUp, BarChart3, CalendarClock, Trophy, Banknote, ReceiptText } from 'lucide-react';
 import { Card, Badge, formatPKR } from '@/components/ui';
 import type { Booking } from '@/lib/types';
@@ -76,7 +76,7 @@ export default function SalesInsights({ bookings, capacity }: { bookings: Bookin
   const maxDay = Math.max(1, ...days.map((d) => d.qty));
   const maxAmount = Math.max(1, ...days.map((d) => d.amount));
   const maxHour = Math.max(1, ...hourly);
-  const labelEvery = Math.max(1, Math.ceil(days.length / 8));
+  const [selectedDay, setSelectedDay] = useState<typeof days[number] | null>(null);
 
   if (total === 0) {
     return (
@@ -112,48 +112,50 @@ export default function SalesInsights({ bookings, capacity }: { bookings: Bookin
 
       {/* tickets sold per day */}
       <div>
-        <p className="text-xs font-semibold text-surface-500 dark:text-surface-400 mb-2">Tickets sold per day <span className="font-normal text-surface-400">(hover a bar for exact numbers and earnings)</span></p>
-        <div className="flex items-end gap-1 h-36">
-          {days.map((d, i) => (
-            <div key={d.key} className="group relative flex-1 h-full flex flex-col justify-end min-w-0" title={`${d.qty} ticket${d.qty === 1 ? '' : 's'} sold on ${d.label} — ${formatPKR(d.amount)} earned`}>
-              <span className={`absolute -top-5 left-1/2 -translate-x-1/2 text-[10px] font-bold whitespace-nowrap transition-opacity ${d.qty > 0 ? 'opacity-0 group-hover:opacity-100 text-teal-600 dark:text-teal-300' : 'opacity-0'}`}>{d.qty} · {formatPKR(d.amount)}</span>
-              <div
-                className={`rounded-t-md transition-all duration-500 ${d.key === bestDay?.key ? 'bg-amber-400 group-hover:bg-amber-500' : d.qty > 0 ? 'bg-teal-500 group-hover:bg-teal-600' : 'bg-surface-200 dark:bg-navy-600'}`}
-                style={{ height: `${Math.max(d.qty > 0 ? 6 : 2, (d.qty / maxDay) * 100)}%` }}
-              />
-            </div>
-          ))}
+        <p className="text-xs font-semibold text-navy-900 dark:text-white mb-2">Tickets sold per day <span className="font-normal text-surface-500 dark:text-surface-400">(select a bar for details)</span></p>
+        <div className="overflow-x-auto pb-1">
+          <div className="flex items-end gap-2 h-36 min-w-[520px] px-1">
+            {days.map((d) => (
+              <button
+                key={d.key}
+                type="button"
+                onClick={() => setSelectedDay(d)}
+                aria-label={`${d.label}: ${d.qty} tickets sold, ${formatPKR(d.amount)} earned`}
+                className="group relative h-full w-8 shrink-0 flex flex-col justify-end rounded-t-md focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                title={`${d.label}: ${d.qty} ticket${d.qty === 1 ? '' : 's'} sold · ${formatPKR(d.amount)} earned`}
+              >
+                <span className="sr-only">{d.label}: {d.qty} tickets, {formatPKR(d.amount)}</span>
+                <span className={`h-full w-full rounded-t-md transition-all duration-500 ${selectedDay?.key === d.key ? 'ring-2 ring-teal-500 ring-offset-2 dark:ring-offset-navy-800' : ''} ${d.key === bestDay?.key ? 'bg-amber-400 group-hover:bg-amber-500' : d.qty > 0 ? 'bg-teal-500 group-hover:bg-teal-600' : 'bg-surface-200 dark:bg-navy-600'}`} style={{ height: `${Math.max(d.qty > 0 ? 6 : 2, (d.qty / maxDay) * 100)}%` }} />
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-2 min-w-[520px] mt-2 px-1">
+            {days.map((d) => <span key={d.key} className="w-8 shrink-0 text-center text-[10px] leading-tight text-surface-600 dark:text-surface-300 whitespace-nowrap">{d.label.replace(',', '')}</span>)}
+          </div>
         </div>
-        <div className="flex gap-1 mt-1.5">
-          {days.map((d, i) => (
-            <span key={d.key} className="flex-1 min-w-0 text-center text-[9px] text-surface-400 truncate">
-              {i % labelEvery === 0 || i === days.length - 1 ? d.label.split(' ').slice(1).join(' ') : ''}
-            </span>
-          ))}
-        </div>
+        {selectedDay && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-900/20 px-4 py-3">
+            <div><p className="text-xs font-semibold text-teal-800 dark:text-teal-200">{selectedDay.label}</p><p className="text-[11px] text-teal-700 dark:text-teal-300">Selected sales day</p></div>
+            <div className="flex gap-5 text-right"><div><p className="text-lg font-bold text-navy-900 dark:text-white">{selectedDay.qty}</p><p className="text-[10px] text-surface-500 dark:text-surface-400">tickets sold</p></div><div><p className="text-lg font-bold text-navy-900 dark:text-white">{formatPKR(selectedDay.amount)}</p><p className="text-[10px] text-surface-500 dark:text-surface-400">earnings</p></div></div>
+          </div>
+        )}
       </div>
 
       {/* earnings per day + cumulative + time of day */}
       <div className="grid lg:grid-cols-3 gap-6 mt-5">
         <div>
           <p className="text-xs font-semibold text-surface-500 dark:text-surface-400 mb-2">Earnings per day (PKR)</p>
-          <div className="flex items-end gap-1 h-28">
-            {days.map((d, i) => (
-              <div key={d.key} className="group relative flex-1 h-full flex flex-col justify-end min-w-0" title={`${formatPKR(d.amount)} earned on ${d.label} (${d.qty} ticket${d.qty === 1 ? '' : 's'})`}>
-                <span className={`absolute -top-4 left-1/2 -translate-x-1/2 text-[10px] font-bold whitespace-nowrap transition-opacity ${d.amount > 0 ? 'opacity-0 group-hover:opacity-100 text-amber-600 dark:text-amber-300' : 'opacity-0'}`}>{formatPKR(d.amount)}</span>
-                <div
-                  className={`rounded-t-md transition-all duration-500 ${d.key === bestRevenueDay?.key ? 'bg-amber-400 group-hover:bg-amber-500' : d.amount > 0 ? 'bg-emerald-400 group-hover:bg-emerald-500' : 'bg-surface-200 dark:bg-navy-600'}`}
-                  style={{ height: `${Math.max(d.amount > 0 ? 6 : 2, (d.amount / maxAmount) * 100)}%` }}
-                />
-              </div>
-            ))}
-          </div>
-          <div className="flex gap-1 mt-1.5">
-            {days.map((d, i) => (
-              <span key={d.key} className="flex-1 min-w-0 text-center text-[9px] text-surface-400 truncate">
-                {i % labelEvery === 0 || i === days.length - 1 ? d.label.split(' ').slice(1).join(' ') : ''}
-              </span>
-            ))}
+          <div className="overflow-x-auto pb-1">
+            <div className="flex items-end gap-2 h-28 min-w-[520px] px-1">
+              {days.map((d) => (
+                <div key={d.key} className="group relative h-full w-8 shrink-0 flex flex-col justify-end" title={`${d.label}: ${formatPKR(d.amount)} earned from ${d.qty} ticket${d.qty === 1 ? '' : 's'}`}>
+                  <div className={`rounded-t-md transition-all duration-500 ${d.key === bestRevenueDay?.key ? 'bg-amber-400 group-hover:bg-amber-500' : d.amount > 0 ? 'bg-emerald-400 group-hover:bg-emerald-500' : 'bg-surface-200 dark:bg-navy-600'}`} style={{ height: `${Math.max(d.amount > 0 ? 6 : 2, (d.amount / maxAmount) * 100)}%` }} />
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-2 min-w-[520px] mt-2 px-1">
+              {days.map((d) => <span key={d.key} className="w-8 shrink-0 text-center text-[10px] leading-tight text-surface-600 dark:text-surface-300 whitespace-nowrap">{d.label.replace(',', '')}</span>)}
+            </div>
           </div>
         </div>
 
