@@ -50,7 +50,7 @@ export default function OrganizerDashboard() {
     if (!selected) return;
     (async () => {
       const [b, c, f] = await Promise.all([
-        supabase.from('bookings').select('*, profiles(id, full_name, student_id), events(name), tickets(*)').eq('event_id', selected).order('created_at', { ascending: false }),
+        supabase.from('bookings').select('*, profiles(id, full_name, student_id, gender), events(name), tickets(*)').eq('event_id', selected).order('created_at', { ascending: false }),
         supabase.from('complimentary_tickets').select('*, tickets(qr_token, ticket_code, status)').eq('event_id', selected).order('created_at', { ascending: false }),
         supabase.from('feedback').select('*').eq('event_id', selected),
       ]);
@@ -109,6 +109,21 @@ export default function OrganizerDashboard() {
   }
 
   const attendancePct = stats.validBooked > 0 ? Math.round((stats.scanned / stats.validBooked) * 100) : 0;
+
+  const genderSplit = useMemo(() => {
+    let male = 0, female = 0, unspecified = 0;
+    for (const b of bookings) {
+      const g = (b.profiles as unknown as { gender?: 'male' | 'female' | null } | null)?.gender ?? null;
+      const n = ((b.tickets as unknown as TicketT[]) ?? []).filter((t) => t.status === 'valid' || t.status === 'used').length;
+      if (n === 0) continue;
+      if (g === 'male') male += n;
+      else if (g === 'female') female += n;
+      else unspecified += n;
+    }
+    const total = male + female + unspecified;
+    const pct = (v: number) => (total ? Math.round((v / total) * 100) : 0);
+    return { male, female, unspecified, total, malePct: pct(male), femalePct: pct(female) };
+  }, [bookings]);
 
   const fbAvg = (k: 'vibe_rating' | 'ambience_rating' | 'overall_rating') =>
     feedback.length ? (feedback.reduce((s, f) => s + f[k], 0) / feedback.length).toFixed(1) : '—';
@@ -197,6 +212,25 @@ export default function OrganizerDashboard() {
                 <div className="h-2 rounded-full bg-surface-200 dark:bg-navy-600 overflow-hidden">
                   <div className="h-full bg-teal-500 transition-all duration-500" style={{ width: `${attendancePct}%` }} />
                 </div>
+              </div>
+              <div className="pt-2 border-t border-surface-200 dark:border-navy-600">
+                <p className="text-xs font-semibold text-surface-500 dark:text-surface-400 mb-2">Gender split (tickets booked) — plan secure arrangements</p>
+                {genderSplit.total === 0 ? (
+                  <p className="text-xs text-surface-400">No active tickets yet.</p>
+                ) : (
+                  <>
+                    <div className="h-2.5 rounded-full overflow-hidden flex mb-2">
+                      <div className="bg-teal-500 transition-all duration-500" style={{ width: `${genderSplit.malePct}%` }} title={`${genderSplit.male} male tickets`} />
+                      <div className="bg-rose-400 transition-all duration-500" style={{ width: `${genderSplit.femalePct}%` }} title={`${genderSplit.female} female tickets`} />
+                      <div className="bg-surface-300 dark:bg-navy-500 transition-all duration-500" style={{ width: `${100 - genderSplit.malePct - genderSplit.femalePct}%` }} title={`${genderSplit.unspecified} unspecified`} />
+                    </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                      <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-teal-500 inline-block" />Male <b className="text-navy-900 dark:text-white">{genderSplit.male}</b></span>
+                      <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-rose-400 inline-block" />Female <b className="text-navy-900 dark:text-white">{genderSplit.female}</b></span>
+                      <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-surface-300 dark:bg-navy-500 inline-block" />Not set <b className="text-navy-900 dark:text-white">{genderSplit.unspecified}</b></span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </Card>

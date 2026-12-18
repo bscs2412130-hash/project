@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
-import { Star } from 'lucide-react';
+import { Star, Lightbulb, MessageSquareWarning } from 'lucide-react';
 import { Card, Button, Spinner, Alert, PageHeader } from '@/components/ui';
 import type { EventRow } from '@/lib/types';
 
@@ -35,6 +35,11 @@ export default function Feedback() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [reportKind, setReportKind] = useState<'suggestion' | 'complaint'>('suggestion');
+  const [reportBody, setReportBody] = useState('');
+  const [reportSent, setReportSent] = useState(false);
+  const [reportErr, setReportErr] = useState<string | null>(null);
+  const [reportBusy, setReportBusy] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -73,7 +78,78 @@ export default function Feedback() {
     setDone(true);
   }
 
+  async function submitReport() {
+    if (!eventId || !profile) return;
+    setReportErr(null);
+    if (reportBody.trim().length < 3) { setReportErr('Please write at least a few words.'); return; }
+    setReportBusy(true);
+    const { data, error } = await supabase.rpc('submit_report', {
+      p_event_id: eventId,
+      p_kind: reportKind,
+      p_body: reportBody.trim(),
+    });
+    setReportBusy(false);
+    if (error || !data || data.error) {
+      const reason = data?.error;
+      setReportErr(
+        reason === 'ticket_required'
+          ? 'Only ticket holders can send suggestions or complaints.'
+          : reason === 'event_not_finished'
+          ? 'Complaints can be sent only after the event has ended. You can still send a suggestion.'
+          : 'Could not send it. Try again.'
+      );
+      return;
+    }
+    setReportSent(true);
+    setReportBody('');
+  }
+
   if (loading) return <Spinner label="Checking eligibility…" />;
+
+  const reportCard = (
+    <Card className="p-6 mt-5">
+      <h2 className="font-semibold text-navy-900 dark:text-white mb-1 flex items-center gap-2">
+        {reportKind === 'complaint'
+          ? <><MessageSquareWarning size={17} className="text-red-500" /> Make a complaint</>
+          : <><Lightbulb size={17} className="text-amber-500" /> Suggest an improvement</>}
+      </h2>
+      <p className="text-xs text-surface-500 dark:text-surface-400 mb-4">
+        {reportKind === 'complaint'
+          ? 'Something went wrong at the event? Tell the organizer so it is fixed next time.'
+          : 'Ideas to make the next event even better — seating, food, security, sound, anything.'}
+      </p>
+      <div className="grid grid-cols-2 gap-2 mb-3">
+        {(['suggestion', 'complaint'] as const).map((k) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => { setReportKind(k); setReportErr(null); }}
+            className={`rounded-xl border-2 px-3 py-2.5 text-sm font-semibold transition flex items-center justify-center gap-2 ${reportKind === k
+              ? k === 'complaint'
+                ? 'border-red-400 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-300'
+                : 'border-amber-400 bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-300'
+              : 'border-surface-200 dark:border-navy-600 text-surface-500 hover:border-teal-300'}`}
+          >
+            {k === 'suggestion' ? <Lightbulb size={15} /> : <MessageSquareWarning size={15} />}
+            {k === 'suggestion' ? 'Suggestion' : 'Complaint'}
+          </button>
+        ))}
+      </div>
+      <textarea
+        value={reportBody}
+        onChange={(e) => { setReportBody(e.target.value); setReportErr(null); }}
+        rows={4}
+        maxLength={1000}
+        placeholder={reportKind === 'complaint' ? 'Describe the problem…' : 'Share your idea…'}
+        className="w-full rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-700 px-3.5 py-2.5 text-sm dark:text-white focus:ring-2 focus:ring-teal-400"
+      />
+      {reportErr && <div className="mt-3"><Alert kind="error">{reportErr}</Alert></div>}
+      {reportSent && <div className="mt-3"><Alert kind="success">Sent — the organizer can see it on their dashboard. Thank you!</Alert></div>}
+      <Button variant="secondary" className="w-full mt-3" loading={reportBusy} disabled={reportBusy} onClick={submitReport}>
+        Send {reportKind}
+      </Button>
+    </Card>
+  );
 
   if (done || already) {
     return (
@@ -84,6 +160,7 @@ export default function Feedback() {
           <p className="text-sm text-surface-500 dark:text-surface-400 mt-2">Thank you for helping organizers improve future events.</p>
           <Button className="mt-6" onClick={() => navigate('/')}>Back to events</Button>
         </Card>
+        {reportCard}
       </div>
     );
   }
@@ -92,11 +169,12 @@ export default function Feedback() {
     return (
       <div className="max-w-lg mx-auto py-10">
         <Card className="p-8 text-center animate-fade-up">
-          <h1 className="font-display text-xl font-bold text-navy-900 dark:text-white">Feedback unavailable</h1>
+          <h1 className="font-display text-xl font-bold text-navy-900 dark:text-white">Star ratings unavailable</h1>
           <p className="text-sm text-surface-500 dark:text-surface-400 mt-2">
-            Only students who were scanned into the event with a valid ticket can submit feedback.
+            Only students who were scanned into the event with a valid ticket can leave star ratings.
           </p>
         </Card>
+        {reportCard}
       </div>
     );
   }
@@ -121,6 +199,7 @@ export default function Feedback() {
         {err && <Alert kind="error">{err}</Alert>}
         <Button className="w-full" loading={busy} disabled={busy} onClick={submit}>Submit feedback</Button>
       </Card>
+      {reportCard}
     </div>
   );
 }

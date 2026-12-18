@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { QRCodeCanvas } from 'qrcode.react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
-import { Ticket as TicketIcon, CalendarDays, MapPin, XCircle, Download, Clock3, UserCircle2 } from 'lucide-react';
+import { Ticket as TicketIcon, CalendarDays, MapPin, XCircle, Download, Clock3, UserCircle2, MessageSquareHeart } from 'lucide-react';
 import { Card, Badge, Button, Spinner, EmptyState, Modal, Alert, formatPKR, formatDateTime, PageHeader } from '@/components/ui';
 import type { Booking, Ticket, EventRow } from '@/lib/types';
 
@@ -122,6 +122,8 @@ export default function MyTickets() {
             const minsLeft = b.status === 'pending_payment'
               ? Math.max(0, 30 - (now - new Date(b.created_at).getTime()) / 60000)
               : null;
+            const ended = ev ? new Date(ev.ends_at).getTime() < Date.now() : false;
+            const canRate = ended && (b.status === 'confirmed' || b.status === 'checked_in');
             return (
               <Card key={b.id} className="p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -157,6 +159,13 @@ export default function MyTickets() {
                     <Button variant="ghost" onClick={() => openCancel(b)}>
                       <XCircle size={15} /> Cancel booking
                     </Button>
+                  )}
+                  {canRate && ev && (
+                    <Link to={`/events/${ev.id}/feedback`}>
+                      <Button variant="secondary" className="!text-teal-600 dark:!text-teal-300">
+                        <MessageSquareHeart size={15} /> {b.status === 'checked_in' ? 'Give feedback' : 'Share feedback / report'}
+                      </Button>
+                    </Link>
                   )}
                 </div>
 

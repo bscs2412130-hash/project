@@ -85,7 +85,7 @@ export interface Booking {
   events?: EventRow;
   tickets?: Ticket[];
   payments?: Payment[];
-  profiles?: { full_name: string | null; student_id: string | null };
+  profiles?: { full_name: string | null; student_id: string | null; gender?: 'male' | 'female' | null };
 }
 
 export interface Ticket {
