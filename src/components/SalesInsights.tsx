@@ -84,7 +84,7 @@ export default function SalesInsights({ bookings, capacity }: { bookings: Bookin
 
   if (total === 0) {
     return (
-      <Card className="p-5 mb-6">
+      <Card className="min-w-0 overflow-hidden p-5 mb-6">
         <h3 className="font-semibold text-navy-900 dark:text-white mb-2 flex items-center gap-2"><BarChart3 size={16} className="text-teal-500" />Sales timeline</h3>
         <p className="text-sm text-surface-500 dark:text-surface-400">
           No confirmed sales yet. Once tickets sell, this shows exactly which days and times your tickets and earnings peak.
@@ -94,7 +94,7 @@ export default function SalesInsights({ bookings, capacity }: { bookings: Bookin
   }
 
   return (
-    <Card className="p-5 mb-6">
+    <Card className="min-w-0 overflow-hidden p-5 mb-6">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <h3 className="font-semibold text-navy-900 dark:text-white flex items-center gap-2"><BarChart3 size={16} className="text-teal-500" />Sales timeline</h3>
         <div className="flex gap-2">
@@ -117,15 +117,15 @@ export default function SalesInsights({ bookings, capacity }: { bookings: Bookin
       {/* tickets sold per day */}
       <div>
         <p className="text-xs font-semibold text-navy-900 dark:text-white mb-2">Tickets sold per day <span className="font-normal text-surface-500 dark:text-surface-400">(select a bar for details)</span></p>
-        <div className="overflow-x-auto pb-1">
-          <div className="flex items-end gap-2 h-36 min-w-[520px] px-1">
+        <div className="w-full overflow-hidden pb-1">
+          <div className="grid grid-flow-col auto-cols-fr gap-1 h-36 w-full min-w-0 px-1">
             {days.map((d) => (
               <button
                 key={d.key}
                 type="button"
                 onClick={() => setSelectedDay(d)}
                 aria-label={`${d.label}: ${d.qty} tickets sold, ${formatPKR(d.amount)} earned`}
-                className="group relative h-full w-8 shrink-0 flex flex-col justify-end rounded-t-md focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                className="group relative h-full min-w-0 flex flex-col justify-end rounded-t-md focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
                 title={`${d.label}: ${d.qty} ticket${d.qty === 1 ? '' : 's'} sold · ${formatPKR(d.amount)} earned`}
               >
                 <span className="sr-only">{d.label}: {d.qty} tickets, {formatPKR(d.amount)}</span>
@@ -133,8 +133,8 @@ export default function SalesInsights({ bookings, capacity }: { bookings: Bookin
               </button>
             ))}
           </div>
-          <div className="flex gap-2 min-w-[520px] mt-2 px-1">
-            {days.map((d) => <span key={d.key} className="w-8 shrink-0 text-center text-[10px] leading-tight text-surface-600 dark:text-surface-300 whitespace-nowrap">{compactDayLabel(d.label)}</span>)}
+          <div className="grid grid-flow-col auto-cols-fr gap-1 w-full min-w-0 mt-2 px-1">
+            {days.map((d) => <span key={d.key} className="min-w-0 text-center text-[9px] leading-tight tracking-tight text-surface-600 dark:text-surface-300 whitespace-nowrap overflow-hidden">{compactDayLabel(d.label)}</span>)}
           </div>
         </div>
         {selectedDay && (
@@ -146,29 +146,29 @@ export default function SalesInsights({ bookings, capacity }: { bookings: Bookin
       </div>
 
       {/* earnings per day + cumulative + time of day */}
-      <div className="grid lg:grid-cols-3 gap-6 mt-5">
-        <div>
+      <div className="grid min-w-0 lg:grid-cols-3 gap-6 mt-5">
+        <div className="min-w-0">
           <p className="text-xs font-semibold text-surface-500 dark:text-surface-400 mb-2">Earnings per day (PKR)</p>
-          <div className="overflow-x-auto pb-1">
-            <div className="flex items-end gap-2 h-28 min-w-[520px] px-1">
+          <div className="w-full overflow-hidden pb-1">
+            <div className="grid grid-flow-col auto-cols-fr gap-1 h-28 w-full min-w-0 px-1">
               {days.map((d) => (
-                <div key={d.key} className="group relative h-full w-8 shrink-0 flex flex-col justify-end" title={`${d.label}: ${formatPKR(d.amount)} earned from ${d.qty} ticket${d.qty === 1 ? '' : 's'}`}>
+                <div key={d.key} className="group relative h-full min-w-0 flex flex-col justify-end" title={`${d.label}: ${formatPKR(d.amount)} earned from ${d.qty} ticket${d.qty === 1 ? '' : 's'}`}>
                   <div className={`rounded-t-md transition-all duration-500 ${d.key === bestRevenueDay?.key ? 'bg-amber-400 group-hover:bg-amber-500' : d.amount > 0 ? 'bg-emerald-400 group-hover:bg-emerald-500' : 'bg-surface-200 dark:bg-navy-600'}`} style={{ height: `${Math.max(d.amount > 0 ? 6 : 2, (d.amount / maxAmount) * 100)}%` }} />
                 </div>
               ))}
             </div>
-            <div className="flex gap-2 min-w-[520px] mt-2 px-1">
-              {days.map((d) => <span key={d.key} className="w-8 shrink-0 text-center text-[10px] leading-tight text-surface-600 dark:text-surface-300 whitespace-nowrap">{compactDayLabel(d.label)}</span>)}
+            <div className="grid grid-flow-col auto-cols-fr gap-1 w-full min-w-0 mt-2 px-1">
+              {days.map((d) => <span key={d.key} className="min-w-0 text-center text-[9px] leading-tight tracking-tight text-surface-600 dark:text-surface-300 whitespace-nowrap overflow-hidden">{compactDayLabel(d.label)}</span>)}
             </div>
           </div>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <p className="text-xs font-semibold text-surface-500 dark:text-surface-400 mb-2">Total sold over time</p>
           <CumulativeChart points={cumPoints} total={total} />
         </div>
 
-        <div>
+        <div className="min-w-0">
           <p className="text-xs font-semibold text-surface-500 dark:text-surface-400 mb-2">Which time of day tickets sell</p>
           <div className="flex items-end gap-[3px] h-28">
             {hourly.map((q, h) => (
