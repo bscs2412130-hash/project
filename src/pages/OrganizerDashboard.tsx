@@ -93,6 +93,21 @@ export default function OrganizerDashboard() {
     };
   }, [bookings, comps]);
 
+  const genderSplit = useMemo(() => {
+    let male = 0, female = 0, unspecified = 0;
+    for (const b of bookings) {
+      const g = (b.profiles as unknown as { gender?: 'male' | 'female' | null } | null)?.gender ?? null;
+      const n = ((b.tickets as unknown as TicketT[]) ?? []).filter((t) => t.status === 'valid' || t.status === 'used').length;
+      if (n === 0) continue;
+      if (g === 'male') male += n;
+      else if (g === 'female') female += n;
+      else unspecified += n;
+    }
+    const total = male + female + unspecified;
+    const pct = (v: number) => (total ? Math.round((v / total) * 100) : 0);
+    return { male, female, unspecified, total, malePct: pct(male), femalePct: pct(female) };
+  }, [bookings]);
+
   if (loading) return <Spinner label="Loading dashboard…" />;
   if (unauthorized) {
     return (
@@ -109,21 +124,6 @@ export default function OrganizerDashboard() {
   }
 
   const attendancePct = stats.validBooked > 0 ? Math.round((stats.scanned / stats.validBooked) * 100) : 0;
-
-  const genderSplit = useMemo(() => {
-    let male = 0, female = 0, unspecified = 0;
-    for (const b of bookings) {
-      const g = (b.profiles as unknown as { gender?: 'male' | 'female' | null } | null)?.gender ?? null;
-      const n = ((b.tickets as unknown as TicketT[]) ?? []).filter((t) => t.status === 'valid' || t.status === 'used').length;
-      if (n === 0) continue;
-      if (g === 'male') male += n;
-      else if (g === 'female') female += n;
-      else unspecified += n;
-    }
-    const total = male + female + unspecified;
-    const pct = (v: number) => (total ? Math.round((v / total) * 100) : 0);
-    return { male, female, unspecified, total, malePct: pct(male), femalePct: pct(female) };
-  }, [bookings]);
 
   const fbAvg = (k: 'vibe_rating' | 'ambience_rating' | 'overall_rating') =>
     feedback.length ? (feedback.reduce((s, f) => s + f[k], 0) / feedback.length).toFixed(1) : '—';
