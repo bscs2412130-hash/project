@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
-import { CalendarDays, MapPin, Building2, Users, Ticket as TicketIcon, Clock3, ArrowLeft, Minus, Plus, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { CalendarDays, MapPin, Building2, Users, Ticket as TicketIcon, Clock3, ArrowLeft, Minus, Plus, ShieldCheck, AlertTriangle, MailCheck } from 'lucide-react';
 import { Card, Badge, Button, Spinner, Alert, Modal, formatPKR, formatDateTime } from '@/components/ui';
 import type { EventRow } from '@/lib/types';
 
@@ -198,6 +198,7 @@ function Checkout({ bookingId, eventId, quantity, amount, sop, eventName }: { bo
   const [stage, setStage] = useState<'details' | 'otp' | 'processing' | 'success' | 'failed'>('details');
   const [err, setErr] = useState<string | null>(null);
   const [txnId, setTxnId] = useState('');
+  const [emailStatus, setEmailStatus] = useState<'sending' | 'sent' | 'queued'>('sending');
 
   function initiate() {
     setErr(null);
@@ -239,6 +240,14 @@ function Checkout({ bookingId, eventId, quantity, amount, sop, eventName }: { bo
       return;
     }
     setTxnId(data.transaction_id);
+    if (data.email_queued) {
+      const { error: emailError } = await supabase.functions.invoke('email-outbox', {
+        body: { booking_id: bookingId },
+      });
+      setEmailStatus(emailError ? 'queued' : 'sent');
+    } else {
+      setEmailStatus('queued');
+    }
     setStage('success');
   }
 
@@ -249,6 +258,16 @@ function Checkout({ bookingId, eventId, quantity, amount, sop, eventName }: { bo
         <h3 className="font-display font-bold text-lg text-navy-900 dark:text-white">Booking confirmed</h3>
         <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">{quantity} ticket{quantity > 1 ? 's' : ''} · {formatPKR(amount)}</p>
         <p className="mt-3 text-xs text-surface-500 dark:text-surface-400">Transaction: <span className="font-mono">{txnId}</span></p>
+        <div className="mt-4 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-900/20 px-3 py-2.5 text-left flex items-start gap-2">
+          <MailCheck size={16} className="text-teal-600 dark:text-teal-300 mt-0.5 shrink-0" />
+          <p className="text-xs text-teal-800 dark:text-teal-200">
+            {emailStatus === 'sent'
+              ? 'Your digital ticket with QR code has been emailed to your account email.'
+              : emailStatus === 'queued'
+              ? 'Your ticket is confirmed and safely available in My Tickets. Email delivery is queued.'
+              : 'Preparing your digital ticket email…'}
+          </p>
+        </div>
         <Button className="mt-6 w-full" onClick={() => navigate('/tickets')}>View my tickets</Button>
       </div>
     );
