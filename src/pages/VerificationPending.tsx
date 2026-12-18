@@ -29,6 +29,17 @@ export default function VerificationPending() {
       .then(({ data }) => setRejectionReason(data?.[0]?.notes ?? null));
   }, [profile?.id, profile?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Re-check the account status when the tab regains focus or periodically,
+  // so an admin approval shows up without needing a page reload.
+  useEffect(() => {
+    if (!profile?.id) return;
+    refreshProfile();
+    const check = () => { refreshProfile(); };
+    window.addEventListener('focus', check);
+    const t = setInterval(check, 20000);
+    return () => { window.removeEventListener('focus', check); clearInterval(t); };
+  }, [profile?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!profile) return <Spinner label="Loading your account…" />;
 
   const inGrace = profile.status === 'pending' && !!profile.rejection_deadline;
@@ -113,12 +124,18 @@ export default function VerificationPending() {
         : 'Your account has been suspended. Contact your university\'s UniPass office for assistance.',
       tone: 'text-red-500 bg-red-50 dark:bg-red-900/30',
     },
+    active: {
+      icon: ShieldCheck,
+      title: 'You\'re verified',
+      body: 'Your student account is approved. You can book and manage tickets. Your newly uploaded photo / document is waiting for admin approval — your current one stays visible until then.',
+      tone: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-900/30',
+    },
   };
 
   const m = messages[profile.status] ?? messages.pending;
   const Icon = m.icon;
 
-  if (profile.status === 'active' && !showForm && !profile.pending_avatar_path) {
+  if (profile.status === 'active' && !showForm && !profile.pending_avatar_path && !profile.pending_student_document_path) {
     return (
       <div className="min-h-[70vh] flex items-start justify-center px-4 py-10">
         <Card className="w-full max-w-md p-8 text-center animate-fade-up">
