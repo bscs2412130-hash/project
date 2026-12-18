@@ -7,6 +7,7 @@ import {
   Gift, BarChart3, MessageSquare, CalendarDays, Search, Ban, ShieldOff, ScanLine,
 } from 'lucide-react';
 import { Card, Badge, Button, Spinner, EmptyState, Modal, Input, Select, StatCard, PageHeader, Alert, formatPKR, formatDateTime } from '@/components/ui';
+import SalesInsights from '@/components/SalesInsights';
 import type { EventRow, Category, Booking, ComplimentaryTicket, FeedbackRow, StudentReport, Ticket as TicketT } from '@/lib/types';
 
 export default function OrganizerDashboard() {
@@ -175,6 +176,9 @@ export default function OrganizerDashboard() {
         <StatCard icon={<Banknote size={18} />} label="Revenue" value={formatPKR(stats.revenue)} tone="emerald" />
         <StatCard icon={<Users size={18} />} label="Attendance" value={`${attendancePct}%`} tone="navy" />
       </div>
+
+      {/* sales insights */}
+      <SalesInsights bookings={bookings} capacity={ev?.total_capacity ?? 0} />
 
       {/* capacity + attendance */}
       {ev && (
